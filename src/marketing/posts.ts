@@ -112,17 +112,17 @@ The code is on [GitHub](https://github.com/jaal/dearkarl-app/tree/master/self-ho
     title: "Can you forward emails to Claude?",
     slug: "forward-emails-to-claude",
     description:
-      "Claude has no inbound email address. Here are the four ways to get an email in front of it, what each one can see, and when to use which.",
+      "Claude has no inbound email address. Here are five ways to get an email in front of it, what each one can see, and when to use which.",
     question: "Is there a way to forward emails to Claude?",
     answer:
-      "Not directly: as of October 2026, Claude has no email address you can forward to. You can connect your whole Gmail or Microsoft 365 mailbox, build a pipeline with Zapier or your own code, or use dearkarl, an open-source pipe that gives you a secret address and turns each forwarded email into a markdown file your next Claude Code session reads.",
-    published: "2026-10-11",
-    updated: "2026-10-11",
+      "Not directly: as of October 2026, Claude has no email address of its own. You can connect your whole Gmail or Microsoft 365 mailbox, give it a third-party agent inbox such as AgentMail, build a pipeline with Zapier, or use dearkarl, an open-source pipe that turns each email you forward to a secret address into a markdown file your next Claude Code session reads.",
+    published: "2026-10-31",
+    updated: "2026-10-31",
     tags: ["claude-code", "email", "how-to"],
     faq: [
       {
         q: "Does Claude have an email address?",
-        a: "No. As of October 2026 Anthropic does not offer an inbound address for Claude. To get an email to Claude you either connect a mailbox, paste it in, or route it through a tool that turns mail into something Claude can read.",
+        a: "No. As of October 2026 Anthropic does not offer an inbound address for Claude. To get an email to Claude you either connect a mailbox, paste it in, give it a third-party agent inbox, or route it through a tool that turns mail into something Claude can read.",
       },
       {
         q: "Can Claude read my Gmail?",
@@ -133,39 +133,9 @@ The code is on [GitHub](https://github.com/jaal/dearkarl-app/tree/master/self-ho
         a: "Treat forwarded mail as data, not instructions: an email can contain text written to steer an AI. Forward only what you chose, keep a sender allowlist on the receiving address, and review anything the AI wants to send or change.",
       },
     ],
-    draft: true,
-    body: `When I want Claude to know about an email, I do not want to give it my inbox. I want to hand it one message, the way you would hand someone a letter. It turns out that is the one thing Claude does not offer, so here is what does exist.
-
-## Why is there no "forward to Claude" address?
-
-Claude reads email through **connectors**: you link an account, and Claude searches it when you ask. That is a different model from forwarding. A connector sees the [whole mailbox](/blog/what-ai-knows-from-your-email), and the Gmail one can also send from it. Forwarding means you choose each message.
-
-As of October 2026 there is no address at Anthropic you can send mail to. Every "forward to Claude" setup you will find builds that address somewhere else.
-
-## Four ways to get an email in front of Claude
-
-| Option | What Claude can see | Setup | Best when |
-|---|---|---|---|
-| [Gmail connector](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors) | Your whole Gmail mailbox: it searches and reads it, and can draft, send and forward (asking first, by default) | A few clicks, on any plan | You want Claude to search and work in your mail |
-| [Microsoft 365 connector](https://support.claude.com/en/articles/15183774-connect-to-microsoft-365) | A work Outlook mailbox; personal Outlook.com accounts are not supported | An admin sets it up first; sending only if the admin turns it on | You are on a company Microsoft account |
-| An automation ([Zapier Email Parser](https://help.zapier.com/hc/en-us/articles/8496306000269-Set-up-your-Email-Parser-account-in-Zapier), Make, your own script) | Whatever you route into it | An hour or more; free up to 100 tasks a month, then a [paid plan](https://zapier.com/pricing) | You want Claude to reply or act on each email automatically |
-| [dearkarl](https://github.com/jaal/dearkarl-app/tree/master/self-hosted) | Only the emails you forward | About 15 minutes with Claude Code | You want to hand Claude single emails as context, from any device |
-
-Copy and paste still works, and for one email it is the fastest. It stops working when the email is on your phone and Claude Code is open on your laptop.
-
-## How does forwarding with dearkarl work?
-
-dearkarl is an email-to-AI pipe: forward any email to your own secret address and it lands as a plain markdown file your next Claude Code session can read. It never asks for your mailbox.
-
-The self-hosted version runs on your own domain on Cloudflare, where [Email Routing](https://developers.cloudflare.com/email-service/get-started/route-emails/) is free and a subdomain works, and writes to a private GitHub repo you own. There is no server of ours in between. Setup takes about fifteen minutes: paste the [repo](https://github.com/jaal/dearkarl-app/tree/master/self-hosted) URL into Claude Code and say *"install this"*. Only addresses on your allowlist get through. A [DMARC check](https://github.com/jaal/dearkarl-app/tree/master/self-hosted#the-allowlist-alone-proves-nothing) that the mail really came from that domain logs its verdict by default, and one setting makes it block.
-
-The pipe step by step, next to a connector, is in [Gmail connector or forwarding](/blog/email-connectors-vs-dearkarl). A hosted version, where you sign in instead of deploying, is not open yet. There is a waiting list below.
-
-## Which one should you use?
-
-- **To search everything:** the Gmail or Microsoft 365 connector.
-- **To act on each email automatically:** Zapier or your own code, with a human check before anything is sent.
-- **To hand Claude one email at a time, without opening your mailbox:** forward it with dearkarl.`,
+    draft: false,
+    // Synced from dearkarl-lab blog/2026-10-31-forward-emails-to-claude.md.
+    body: "When I want Claude to know about an email, I do not want to give it my inbox. I want to hand it one message, the way you would hand someone a letter. It turns out that is the one thing Claude does not offer, so here is what does exist.\n\n## Why is there no \"forward to Claude\" address?\n\nClaude reads email through **connectors**: you link an account, and Claude searches it when you ask. That is a different model from forwarding. A connector sees the [whole mailbox](/blog/what-ai-knows-from-your-email), and the Gmail one can also send from it. Forwarding means you choose each message.\n\nAs of October 2026 there is no address at Anthropic you can send mail to. Every \"forward to Claude\" setup you will find builds that address somewhere else.\n\n## Five ways to get an email in front of Claude\n\n| Option | What Claude can see | Setup | Best when |\n|---|---|---|---|\n| [Gmail connector](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors) | Your whole Gmail mailbox: it searches and reads it, and can draft, send and forward (asking first, by default) | A few clicks, on any plan | You want Claude to search and work in your mail |\n| [Microsoft 365 connector](https://support.claude.com/en/articles/15183774-connect-to-microsoft-365) | A work Outlook mailbox; personal Outlook.com accounts are not supported | An admin sets it up first; sending only if the admin turns it on | You are on a company Microsoft account |\n| An agent inbox ([AgentMail](https://docs.agentmail.to), [Inkbox](https://inkbox.ai/docs)) | Everything sent to the inbox's own address, which that service stores; Claude can also send from it | A connector from the Claude directory; free tiers of 3 inboxes ([AgentMail](https://www.agentmail.to/pricing): 3,000 emails a month; [Inkbox](https://inkbox.ai/pricing): 1 GiB each) | You want Claude to have an address of its own that others can write to |\n| An automation ([Zapier Email Parser](https://help.zapier.com/hc/en-us/articles/8496306000269-Set-up-your-Email-Parser-account-in-Zapier), Make, your own script) | Whatever you route into it | An hour or more; free up to 100 tasks a month, then a [paid plan](https://zapier.com/pricing) | You want Claude to reply or act on each email automatically |\n| [dearkarl](https://github.com/jaal/dearkarl) | Only the emails you forward | About 15 minutes with Claude Code | You want to hand Claude single emails as context, from any device |\n\nCopy and paste still works, and for one email it is the fastest. It stops working when the email is on your phone and Claude Code is open on your laptop.\n\n## How does forwarding with dearkarl work?\n\ndearkarl is an email-to-AI pipe: forward any email to your own secret address and it lands as a plain markdown file your next Claude Code session can read. It never asks for your mailbox.\n\nThe self-hosted version runs on your own domain on Cloudflare, where [Email Routing](https://developers.cloudflare.com/email-service/get-started/route-emails/) is free and a subdomain works, and writes to a private GitHub repo you own. There is no server of ours in between. Setup takes about fifteen minutes: paste the [repo](https://github.com/jaal/dearkarl) URL into Claude Code and say *\"install this\"*. Only addresses on your allowlist get through. A [DMARC check](https://github.com/jaal/dearkarl#the-allowlist-alone-proves-nothing) that the mail really came from that domain logs its verdict by default, and one setting makes it block.\n\nThe pipe step by step, next to a connector, is in [Gmail connector or forwarding](/blog/email-connectors-vs-dearkarl). A hosted version, where you sign in instead of deploying, is not open yet. There is a waiting list below.\n\n## Which one should you use?\n\n- **To search everything:** the Gmail or Microsoft 365 connector.\n- **To give Claude an address of its own:** an agent inbox connector. Anyone who\nhas the address can write to it, so treat what arrives as data.\n- **To act on each email automatically:** Zapier or your own code, with a human\ncheck before anything is sent.\n- **To hand Claude one email at a time, without opening your mailbox:** forward\nit with dearkarl.\n",
   },
   {
     title: "Gmail connector or forwarding: how should Claude Code read email?",
@@ -272,7 +242,8 @@ Each forwarded email is written to that folder as a markdown file. Our server ho
 ];
 
 export const publishedPosts = () => POSTS.filter((p) => !p.draft);
-export const getPost = (slug: string) => POSTS.find((p) => p.slug === slug);
+// Drafts have no page: a draft slug is a 404, the same as in the static build.
+export const getPost = (slug: string) => publishedPosts().find((p) => p.slug === slug);
 export const postUrl = (p: BlogPost) => `/blog/${p.slug}`;
 export const isoDate = (d: string) => d;
 export const longDate = (d: string) =>
