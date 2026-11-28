@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { STEP_COUNT, Steps } from "./Steps";
+import React, { useEffect, useRef, useState } from "react";
+import { Steps } from "./Steps";
 import style from "./App.module.css";
 import {
   deleteAccount,
@@ -190,6 +190,10 @@ function App(props: {
   const [error, setError] = useState("");
   const [newsletter, setNewsletter] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  // Set when Continue is pressed with the terms unticked: shows the tip and
+  // marks the box, which also gets focus.
+  const [nudge, setNudge] = useState(false);
+  const termsBox = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>(readStage);
   const [reconnected, setReconnected] = useState(false);
   const [accountDeleted, setAccountDeleted] = useState(false);
@@ -223,7 +227,11 @@ function App(props: {
 
   /** The sign-up screen's button: remember both boxes, then go to Google. */
   const signUpGoogle = () => {
-    if (!acceptedTerms) return;
+    if (!acceptedTerms) {
+      setNudge(true);
+      termsBox.current?.focus();
+      return;
+    }
     writeSession(TERMS_KEY, "1");
     writeSession(BUILD_NOTES_KEY, newsletter ? "1" : null);
     return loginGoogle();
@@ -392,14 +400,7 @@ function App(props: {
               <Steps current={1} />
 
             <div className="card narrow">
-              <p className="eyebrow">Step 1 of {STEP_COUNT}</p>
               <h1>Sign in with Google</h1>
-              <p className="lede">
-                One approval covers everything. Karl uses it to write mail into a
-                folder he makes in your Drive, and to read that folder back to
-                Claude. Later you can log in with Google or with a code we email
-                you.
-              </p>
 
               <ul className="fence">
                 <li>
@@ -428,15 +429,52 @@ function App(props: {
                 </li>
               </ul>
 
-              <label className="optin">
+              {error && (
+                <p role="alert" className={style.error}>
+                  {error}
+                </p>
+              )}
+
+              <div className="btn-row">
+                {/* Not `disabled` while the terms are unticked: a disabled
+                    button gets no hover, focus or click, so it could not say
+                    why it is off. aria-disabled keeps it announced as off. */}
+                <span className="cta-wrap">
+                  <button
+                    className={acceptedTerms ? "btn" : "btn is-off"}
+                    onClick={signUpGoogle}
+                    disabled={busy}
+                    aria-disabled={!acceptedTerms}
+                    aria-describedby={acceptedTerms ? undefined : "terms-tip"}
+                  >
+                    <ContinueIcon />
+                    Continue with Google
+                  </button>
+                  {!acceptedTerms && (
+                    <span
+                      id="terms-tip"
+                      role="status"
+                      className={nudge ? "cta-tip show" : "cta-tip"}
+                    >
+                      First tick “I accept the Terms of use” below.
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              <label className={nudge ? "optin nudge" : "optin"}>
                 <input
+                  ref={termsBox}
                   type="checkbox"
                   name="terms"
                   value="1"
                   required
                   aria-required="true"
                   checked={acceptedTerms}
-                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  onChange={(e) => {
+                    setAcceptedTerms(e.target.checked);
+                    if (e.target.checked) setNudge(false);
+                  }}
                 />
                 <span className="optin-t">
                   I accept the{" "}
@@ -473,28 +511,6 @@ function App(props: {
                 </span>
               </label>
 
-              {error && (
-                <p role="alert" className={style.error}>
-                  {error}
-                </p>
-              )}
-
-              <div className="btn-row">
-                <button
-                  className="btn"
-                  onClick={signUpGoogle}
-                  disabled={busy || !acceptedTerms}
-                  aria-describedby={acceptedTerms ? undefined : "terms-hint"}
-                >
-                  <ContinueIcon />
-                  Continue with Google
-                </button>
-              </div>
-              {!acceptedTerms && (
-                <p id="terms-hint" className="small" style={{ marginTop: 8 }}>
-                  Tick “I accept the Terms of use” to continue.
-                </p>
-              )}
               <p className="small" style={{ marginTop: 16 }}>
                 Scope <code>drive.file</code> — the one that lets an app touch
                 only the files it created. You can cut this off from your Google

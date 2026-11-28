@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { STEP_COUNT, Steps } from "./Steps";
+import { Steps } from "./Steps";
 import style from "./App.module.css";
 import { formatKarlAddress } from "./karlAddress";
 import { createApiToken } from "./server";
@@ -86,7 +86,6 @@ function Connect(props: {
       <Steps current={3} />
 
       <div className="card narrow">
-        <p className="eyebrow">Step 3 of {STEP_COUNT}</p>
         <h1>Paste this into Claude Code</h1>
 
         {token ? (

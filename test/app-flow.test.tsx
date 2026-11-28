@@ -47,11 +47,18 @@ describe("sign-up boxes", () => {
     render(<MemoryRouter><App code={null} /></MemoryRouter>);
 
     const button = (await screen.findByRole("button", { name: /Continue with Google/ })) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+
+    // Pressed while off: no trip to Google; the tip says why and the box gets focus.
+    fireEvent.click(button);
+    expect(mocked.getLoginUrl).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toMatch(/I accept the Terms of use/);
+    expect(document.activeElement).toBe(screen.getByRole("checkbox", { name: /I accept the Terms of use/ }));
 
     fireEvent.click(screen.getByRole("checkbox", { name: /Send me build notes/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /I accept the Terms of use/ }));
-    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("false");
+    expect(screen.queryByRole("status")).toBeNull();
     fireEvent.click(button);
     await waitFor(() => expect(location.href).toBe("https://accounts.google.com/x"));
     expect(sessionStorage.getItem("dk_signup_terms")).toBe("1");
