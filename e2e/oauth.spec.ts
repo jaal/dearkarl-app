@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { mailTo, mcpTool, sendToKarl, signUp } from "./helpers";
+import { FIRST_SAVED, mailTo, mcpTool, sendToKarl, signUp } from "./helpers";
 
 // What Claude's apps do when you add https://dearkarl.com/mcp as a custom
 // connector: discover the OAuth server, register, send you to /authorize,
@@ -70,7 +70,7 @@ test.describe("Claude connector (OAuth)", () => {
     const other = await browser.newPage();
     const { email, address } = await signUp(other);
     await sendToKarl(request, { from: email, to: address, subject: "Bakery receipt", body: "two croissants" });
-    await mailTo(request, email, /^Saved to your Google Drive$/);
+    await mailTo(request, email, FIRST_SAVED);
     await other.close();
 
     const clientId = await register(request);
