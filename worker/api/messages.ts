@@ -10,7 +10,7 @@
  * in these mails, so Elastic never sees what people save.
  */
 import { escapeHtml } from "../send-email";
-import { SITE_ORIGIN, SUPPORT_EMAIL } from "../../shared/urls";
+import { APP_URL, SITE_ORIGIN, SUPPORT_EMAIL } from "../../shared/urls";
 
 export interface EmailContent {
   subject: string;
@@ -97,6 +97,47 @@ export function savedEmail(): EmailContent {
   };
 }
 
+// ------------------------------------------------- 1a. First email saved
+
+/**
+ * The first save is the moment the product works, so it gets its own mail.
+ * What to do next depends on whether Claude can read the folder yet.
+ */
+export function firstSavedEmail(v: { claudeConnected: boolean }): EmailContent {
+  const next = v.claudeConnected
+    ? [
+        p("Now ask Claude about it. For example:"),
+        `<p style="margin:0 0 16px;padding:12px 16px;background:#f6f6f6;border-radius:6px">“What's in my latest DearKarl email?”</p>`,
+      ]
+    : [
+        p(
+          "One step left: connect DearKarl to Claude, so Claude can read what you save.",
+          `You can do it on ${link(APP_URL, "My account")}. It takes a minute.`,
+        ),
+      ];
+  return {
+    subject: "Congratulations, your first email is saved",
+    html: body(
+      p("Hi,"),
+      p(
+        "Congratulations, you saved your first email with DearKarl!",
+        "It's in the dearkarl folder on your Google Drive.",
+      ),
+      ...next,
+      p("Karl"),
+      footer("You get this once, after your first saved email."),
+    ),
+  };
+}
+
+/** Which confirmation a successful save gets. */
+export function savedConfirmation(v: {
+  first: boolean;
+  claudeConnected: boolean;
+}): EmailContent {
+  return v.first ? firstSavedEmail({ claudeConnected: v.claudeConnected }) : savedEmail();
+}
+
 // ------------------------------------------------- 2. Sender not recognised
 
 export function unknownSenderEmail(v: { from: string }): EmailContent {
@@ -180,6 +221,44 @@ export function couldNotSaveEmail(): EmailContent {
   };
 }
 
+// ------------------------------------------------------- 7. Account created
+
+/**
+ * No Karl address in here: it is the one thing that should not leak, and it
+ * changes whenever the user renames it. The account page always shows the
+ * current one.
+ */
+export function welcomeEmail(v: { userEmail: string; buildNotes: boolean }): EmailContent {
+  const user = escapeHtml(v.userEmail);
+  // Only those who left the box unticked hear about it, once, as a pointer to
+  // the switch. No yes-button in mail: consent is given on the account page.
+  const buildNotesLine = v.buildNotes
+    ? []
+    : [
+        p(
+          `If you'd like occasional build notes about what changes in DearKarl, you can turn them on in ${link(APP_URL, "My account")}.`,
+        ),
+      ];
+  return {
+    subject: "Your DearKarl account is ready",
+    html: body(
+      p("Hi,"),
+      p("Your DearKarl account is ready."),
+      p(
+        `Your Karl address is on ${link(APP_URL, "My account")}. It's always the current one there, also after you change it.`,
+      ),
+      p(
+        `Send or forward any email to that address from ${user}, and I'll save it to the dearkarl folder on your Google Drive.`,
+        "Your AI can then read it from there.",
+      ),
+      ...buildNotesLine,
+      p(`Questions? Write to ${mailto(CONTACT)}.`),
+      p("Karl"),
+      footer("You got this because you created a DearKarl account."),
+    ),
+  };
+}
+
 // ------------------------------------------------------------ Operator mails
 
 // ------------------------------------------------------- 6. Sign-in code
@@ -205,6 +284,9 @@ export function loginCodeEmail(v: { code: string; minutes: number }): EmailConte
 export const DIAG_PREFIX = "[DearKarl]";
 
 export const diagAuthRejectedSubject = `${DIAG_PREFIX} Rejected: sender authentication failed`;
+/** Tells the operator someone signed up; the address is in the subject for filters. */
+export const newAccountSubject = (email: string) => `${DIAG_PREFIX} New account: ${email}`;
+
 export const diagNoVerdictSubject = `${DIAG_PREFIX} Rejected: no Cloudflare authentication verdict`;
 
 /** `[DearKarl] Error: <first line of the message>`, kept short for filters. */

@@ -11,6 +11,7 @@ import { mcpHandler } from "./mcp/handler";
 import { handleStub, installStubForEmail } from "./dev/stub";
 import { emailLoginHandler, isEmailLoginPath } from "./api/emailLogin";
 import { driveFolderHandler } from "./api/driveFolder";
+import { notifyNewAccount } from "./api/welcome";
 
 // /k/* is the first-party path to PostHog's EU cloud (src/analytics.ts):
 // /k/static/* to the assets host (lazily loaded parts of posthog-js),
@@ -77,7 +78,11 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
       if (res.ok && user) ctx.waitUntil(revokeAllGrants(env, user.email).catch(() => {}));
       return res;
     }
-    return loginHandler(request, secret, env.DB);
+    // A new account gets a welcome mail, and the operator a heads-up.
+    // waitUntil keeps the sign-in response from waiting on Elastic.
+    return loginHandler(request, secret, env.DB, (account) =>
+      ctx.waitUntil(notifyNewAccount(env, account)),
+    );
   } catch (error) {
     // Name and message only: a request body or address must never reach the logs.
     console.error("handler failed:", (error as Error)?.name, (error as Error)?.message?.slice(0, 200));

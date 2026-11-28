@@ -8,6 +8,9 @@ import * as server from "../src/server";
 vi.mock("../src/server", () => ({
   DRIVE_ACCESS_LOST: "drive-access-lost",
   DRIVE_SCOPE_MISSING: "drive-scope-missing",
+  TERMS_NOT_ACCEPTED: "terms-not-accepted",
+  getBuildNotes: vi.fn().mockResolvedValue(false),
+  setBuildNotes: vi.fn(),
   getActiveSession: vi.fn(),
   getLoginUrl: vi.fn(),
   logout: vi.fn(),
@@ -36,6 +39,45 @@ beforeEach(() => {
   vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
 });
 afterEach(cleanup);
+
+describe("sign-up boxes", () => {
+  it("keeps Continue with Google off until the terms box is ticked, then carries both boxes", async () => {
+    mocked.getActiveSession.mockResolvedValue(null);
+    mocked.getLoginUrl.mockResolvedValue({ url: "https://accounts.google.com/x" });
+    render(<MemoryRouter><App code={null} /></MemoryRouter>);
+
+    const button = (await screen.findByRole("button", { name: /Continue with Google/ })) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Send me build notes/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /I accept the Terms of use/ }));
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    await waitFor(() => expect(location.href).toBe("https://accounts.google.com/x"));
+    expect(sessionStorage.getItem("dk_signup_terms")).toBe("1");
+    expect(sessionStorage.getItem("dk_signup_build_notes")).toBe("1");
+  });
+
+  it("sends the boxes with the code, and clears them after", async () => {
+    sessionStorage.setItem("dk_signup_terms", "1");
+    mocked.requestToken.mockResolvedValue({ isNewUser: true } as never);
+    render(<MemoryRouter><App code="ok" /></MemoryRouter>);
+    await waitFor(() => expect(location.href).toBe("/app"));
+    expect(mocked.requestToken).toHaveBeenCalledWith("ok", { acceptedTerms: true, buildNotes: false });
+    expect(sessionStorage.getItem("dk_signup_terms")).toBeNull();
+  });
+
+  it("says why, on the sign-in page, when the server refused for the terms", async () => {
+    mocked.requestToken.mockResolvedValue("terms-not-accepted" as never);
+    render(<MemoryRouter><App code="ok" /></MemoryRouter>);
+    await waitFor(() => expect(location.href).toBe("/app"));
+    cleanup();
+
+    mocked.getActiveSession.mockResolvedValue(null);
+    render(<MemoryRouter><App code={null} /></MemoryRouter>);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Terms of use/);
+  });
+});
 
 describe("OAuth callback", () => {
   it("shows an error on the sign-in page when the code exchange fails", async () => {

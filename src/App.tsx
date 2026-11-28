@@ -8,6 +8,7 @@ import {
   getLoginUrl,
   logout,
   requestToken,
+  TERMS_NOT_ACCEPTED,
   DRIVE_SCOPE_MISSING,
 } from "./server";
 import Account from "./Account";
@@ -37,11 +38,17 @@ const RECONNECTED_KEY = "dk_reconnected";
 const SIGNIN_FAILED_KEY = "dk_signin_failed";
 const DRIVE_MISSING_KEY = "dk_drive_missing";
 const ACCOUNT_DELETED_KEY = "dk_account_deleted";
+// The sign-up boxes, carried across the trip to Google and sent with the code.
+const TERMS_KEY = "dk_signup_terms";
+const BUILD_NOTES_KEY = "dk_signup_build_notes";
+const TERMS_MISSING_KEY = "dk_terms_missing";
 
 const PAGE_TITLE = "Your account — dearkarl";
 const PAGE_DESCRIPTION =
   "Sign in with Google, get your Karl address, and connect Claude Code.";
 
+const TERMS_MISSING_MESSAGE =
+  "To create an account, tick “I accept the Terms of use” and continue again.";
 const SIGNIN_FAILED_MESSAGE =
   "Google sign-in didn't go through. Please try again.";
 const DRIVE_MISSING_MESSAGE =
@@ -182,6 +189,7 @@ function App(props: {
   const [karlEmail, setKarlEmail] = useState("");
   const [error, setError] = useState("");
   const [newsletter, setNewsletter] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [stage, setStage] = useState<Stage>(readStage);
   const [reconnected, setReconnected] = useState(false);
   const [accountDeleted, setAccountDeleted] = useState(false);
@@ -197,6 +205,11 @@ function App(props: {
     setError("");
     setBusy(true);
     writeSession(RECONNECT_KEY, props.reconnect ? String(Date.now()) : null);
+    if (props.reconnect) {
+      // A reconnect makes no account; old sign-up answers must not ride along.
+      writeSession(TERMS_KEY, null);
+      writeSession(BUILD_NOTES_KEY, null);
+    }
 
     const loginUrl = await getLoginUrl();
     if (!loginUrl) {
@@ -206,6 +219,14 @@ function App(props: {
     }
     navigateTo(loginUrl.url);
     setBusy(false);
+  };
+
+  /** The sign-up screen's button: remember both boxes, then go to Google. */
+  const signUpGoogle = () => {
+    if (!acceptedTerms) return;
+    writeSession(TERMS_KEY, "1");
+    writeSession(BUILD_NOTES_KEY, newsletter ? "1" : null);
+    return loginGoogle();
   };
 
   const logoutGoogle = async () => {
@@ -234,7 +255,18 @@ function App(props: {
 
     window.history.replaceState({}, "", "/app");
     const reconnecting = takePendingReconnect();
-    const profile = await requestToken(code);
+    const profile = await requestToken(code, {
+      acceptedTerms: readSession(TERMS_KEY) === "1",
+      buildNotes: readSession(BUILD_NOTES_KEY) === "1",
+    });
+    if (profile === TERMS_NOT_ACCEPTED) {
+      writeSession(TERMS_KEY, null);
+      writeSession(BUILD_NOTES_KEY, null);
+      writeSession(TERMS_MISSING_KEY, "1");
+      setBusy(false);
+      navigateTo("/app");
+      return;
+    }
     if (profile === DRIVE_SCOPE_MISSING) {
       // Signed in, but the Drive checkbox was left empty: no account was
       // made (or the old tokens were kept), so ask for the consent again.
@@ -252,6 +284,8 @@ function App(props: {
       navigateTo(reconnecting ? "/app/reconnect" : "/app");
       return;
     }
+    writeSession(TERMS_KEY, null);
+    writeSession(BUILD_NOTES_KEY, null);
     // A brand-new account runs onboarding; an existing one (including a
     // reconnect) goes to the account page.
     writeSession(STAGE_KEY, profile.isNewUser ? "address" : "account");
@@ -265,6 +299,7 @@ function App(props: {
   // the session check (only used to show the user's email) is in flight.
   const init = async () => {
     if (takeFlag(SIGNIN_FAILED_KEY)) setError(SIGNIN_FAILED_MESSAGE);
+    if (takeFlag(TERMS_MISSING_KEY)) setError(TERMS_MISSING_MESSAGE);
     // One-shot flags only ever switch a notice on: StrictMode runs this twice
     // in development, and the second run finds them already taken.
     if (takeFlag(ACCOUNT_DELETED_KEY)) setAccountDeleted(true);
@@ -396,13 +431,40 @@ function App(props: {
               <label className="optin">
                 <input
                   type="checkbox"
+                  name="terms"
+                  value="1"
+                  required
+                  aria-required="true"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                />
+                <span className="optin-t">
+                  I accept the{" "}
+                  <a href="/terms" target="_blank" rel="noopener">
+                    Terms of use
+                  </a>
+                  . <span className="optin-req">Required</span>
+                  <span className="optin-d">
+                    How we handle your data is in the{" "}
+                    <a href="/privacy" target="_blank" rel="noopener">
+                      Privacy notice
+                    </a>
+                    .
+                  </span>
+                </span>
+              </label>
+
+              <label className="optin">
+                <input
+                  type="checkbox"
                   name="newsletter"
                   value="1"
                   checked={newsletter}
                   onChange={(e) => setNewsletter(e.target.checked)}
                 />
                 <span className="optin-t">
-                  Send me build notes, now and then.
+                  Send me build notes, now and then.{" "}
+                  <span className="optin-req">Optional</span>
                   <span className="optin-d">
                     Occasional email about what changed. Nothing to do with
                     running the product, and one click gets you off the list.
@@ -418,11 +480,21 @@ function App(props: {
               )}
 
               <div className="btn-row">
-                <button className="btn" onClick={loginGoogle} disabled={busy}>
+                <button
+                  className="btn"
+                  onClick={signUpGoogle}
+                  disabled={busy || !acceptedTerms}
+                  aria-describedby={acceptedTerms ? undefined : "terms-hint"}
+                >
                   <ContinueIcon />
                   Continue with Google
                 </button>
               </div>
+              {!acceptedTerms && (
+                <p id="terms-hint" className="small" style={{ marginTop: 8 }}>
+                  Tick “I accept the Terms of use” to continue.
+                </p>
+              )}
               <p className="small" style={{ marginTop: 16 }}>
                 Scope <code>drive.file</code> — the one that lets an app touch
                 only the files it created. You can cut this off from your Google

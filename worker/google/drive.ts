@@ -125,6 +125,18 @@ class GoogleDrive {
    * `list_files` tool — do not use `fetchAllFiles` for listing, it downloads
    * every file body.
    */
+  /** True when the folder holds at least one file Karl can see. */
+  async hasFiles(folderId: string): Promise<boolean> {
+    const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+    const res = await fetch(
+      `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=1&fields=files(id)`,
+      { headers: this.#headers },
+    );
+    if (!res.ok) throw driveError(res.status, await res.text(), "Failed to list files");
+    const data = (await res.json()) as { files?: unknown[] };
+    return (data.files?.length ?? 0) > 0;
+  }
+
   async listFiles(folderId: string) {
     const filesQuery = encodeURIComponent(
       `'${folderId}' in parents and trashed = false`,

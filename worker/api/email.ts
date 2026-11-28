@@ -11,7 +11,7 @@ import {
   couldNotSaveEmail,
   diagAuthRejectedSubject,
   diagNoVerdictSubject,
-  savedEmail,
+  savedConfirmation,
   signInAgainEmail,
   unknownSenderEmail,
   wrongAddressEmail,
@@ -100,8 +100,12 @@ export async function emailHandler(
     email.subject ?? `${crypto.randomUUID().split("-")[0]}.md`,
   );
 
+  // An empty folder before this push means this is the first save. No field
+  // records it: emptying the folder by hand just earns the mail again.
+  let first = false;
   try {
     const rootFolder = await drive.getRootFolderId();
+    first = !(await drive.hasFiles(rootFolder).catch(() => true));
     await drive.pushFile(
       rootFolder,
       filename,
@@ -121,7 +125,14 @@ export async function emailHandler(
   }
   // Outside the try: the file is already in Drive, so a failed confirmation
   // must not turn into "I couldn't save your email".
-  await send(user.email, savedEmail());
+  // Loaded lazily: the OAuth library imports cloudflare:workers, which the
+  // node test runner (and dev/stub.ts, which imports this file) cannot load.
+  const claudeConnected = first
+    ? await import("../mcp/oauth")
+        .then((m) => m.hasClaudeConnection(env, user.email))
+        .catch(() => false)
+    : false;
+  await send(user.email, savedConfirmation({ first, claudeConnected }));
 }
 
 export default emailHandler;

@@ -6,6 +6,7 @@ import {
   type LoginUrl,
   type ResponsePayloadProfile,
   isActiveSession,
+  isBuildNotesState,
   isApiTokenCreated,
   isApiTokensList,
   isLoginUrl,
@@ -75,23 +76,58 @@ export const deleteAccount = async (): Promise<boolean> => {
   }
 };
 
+/** The code exchange refused a new account: the terms box was not ticked. */
+export const TERMS_NOT_ACCEPTED = "terms-not-accepted" as const;
+
 export const requestToken = async (
   code: string,
-): Promise<ResponsePayloadProfile | typeof DRIVE_SCOPE_MISSING | null> => {
+  consents: { acceptedTerms: boolean; buildNotes: boolean } = {
+    acceptedTerms: false,
+    buildNotes: false,
+  },
+): Promise<
+  ResponsePayloadProfile | typeof DRIVE_SCOPE_MISSING | typeof TERMS_NOT_ACCEPTED | null
+> => {
   try {
     const response = await fetch(ApiPaths.code, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: code }),
+      body: JSON.stringify({ code, ...consents }),
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       if (isResponsePayloadError(body) && body.code === ApiErrors.DriveScopeMissing.code)
         return DRIVE_SCOPE_MISSING;
+      if (isResponsePayloadError(body) && body.code === ApiErrors.TermsNotAccepted.code)
+        return TERMS_NOT_ACCEPTED;
       return null;
     }
     const result = await response.json();
     return isResponsePayloadProfile(result) ? result : null;
+  } catch {
+    return null;
+  }
+};
+
+export const getBuildNotes = async (): Promise<boolean | null> => {
+  try {
+    const response = await fetch(ApiPaths.buildNotes);
+    const body = await response.json();
+    return response.ok && isBuildNotesState(body) ? body.subscribed : null;
+  } catch {
+    return null;
+  }
+};
+
+export const setBuildNotes = async (subscribed: boolean): Promise<boolean | null> => {
+  try {
+    const response = await fetch(ApiPaths.buildNotes, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subscribed }),
+    });
+    const body = await response.json();
+    return response.ok && isBuildNotesState(body) ? body.subscribed : null;
   } catch {
     return null;
   }
