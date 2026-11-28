@@ -46,7 +46,7 @@ export { prerenderTargets };
 // public/robots.txt).
 
 export function sitemapXml(): string {
-  const pages = ["/", "/blog", "/privacy", "/terms"];
+  const pages = ["/", "/forward-to-claude", "/blog", "/privacy", "/terms"];
   const urls = [
     ...pages.map((p) => `  <url><loc>${SITE.url}${p}</loc></url>`),
     ...publishedPosts().map(
@@ -70,7 +70,7 @@ export function llmsTxt(): string {
 
 Key facts:
 - Works with Claude Code. Each forwarded email becomes one markdown file; Claude reads new ones through the dearkarl connector.
-- Hosted version: sign in with Google at ${SITE.url}/app and you get your own address; mail lands in a folder dearkarl creates in your Google Drive.
+- Hosted version: sign in with Google at ${SITE.url}/app and you get your own address; mail lands in a folder dearkarl creates in your Google Drive. Free for now. Connect Claude Code with one \`claude mcp add\` line, or add ${SITE.url}/mcp as a custom connector in the Claude apps. Only mail from the Google address you signed in with is saved.
 - Self-hosted version: free, open source (MIT), runs on your own Cloudflare account. Source: ${SITE.selfHost}
 - Claude plugin (MCP connector and skill): ${SITE.plugin}
 - It never asks for access to your mailbox; it only sees what you forward. Only mail from senders you allow gets through.
@@ -79,6 +79,7 @@ Key facts:
 ## Pages
 
 - [Home](${SITE.url}/): what it is, how it works, questions
+- [Forward emails to Claude](${SITE.url}/forward-to-claude): the hosted version step by step, who can write to your address, what Claude can do with what you send
 - [Blog](${SITE.url}/blog): how-tos and comparisons
 - [Privacy notice](${SITE.url}/privacy): what is collected and who runs the site, in Polish and English
 - [Terms of Service](${SITE.url}/terms): the binding Polish Regulamin and its English translation
