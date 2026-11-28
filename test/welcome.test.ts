@@ -44,6 +44,17 @@ describe("notifyNewAccount", () => {
     expect(notice.Content.Subject).toBe("[DearKarl] New account: ann@example.com");
   });
 
+  it("tells the operator whether the build-notes box was ticked", async () => {
+    for (const buildNotes of [true, false]) {
+      const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
+      vi.stubGlobal("fetch", fetchMock);
+      await notifyNewAccount(env, { ...account, buildNotes });
+      expect(sent(fetchMock)[1].Content.Body[0].Content).toContain(
+        `Build notes (marketing): ${buildNotes ? "yes" : "no"}`,
+      );
+    }
+  });
+
   it("uses DIAGNOSTIC_EMAIL for the operator note when set", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
     vi.stubGlobal("fetch", fetchMock);
