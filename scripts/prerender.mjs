@@ -58,3 +58,16 @@ await write("sitemap.xml", ssr.sitemapXml());
 await write("robots.txt", ssr.robotsTxt());
 await write("llms.txt", ssr.llmsTxt());
 await write("blog/rss.xml", ssr.rssXml());
+
+// 4. Real 404s in the deployed site. wrangler.json says
+// "single-page-application" because the dev server (pnpm dev, e2e) has no
+// prerendered files: there, every page has to fall back to the shell. The
+// build has a file for every page, including /app and /login, so the config
+// it deploys (dist/dearkarl_app/wrangler.json, which `wrangler deploy` reads
+// via .wrangler/deploy/config.json) switches unknown paths to 404.html.
+const deployConfig = join(root, "dist", "dearkarl_app", "wrangler.json");
+const config = JSON.parse(await readFile(deployConfig, "utf8"));
+if (!config.assets) throw new Error(`prerender: no assets section in ${deployConfig}`);
+config.assets.not_found_handling = "404-page";
+await writeFile(deployConfig, JSON.stringify(config));
+console.log("prerender: dist/dearkarl_app/wrangler.json → not_found_handling: 404-page");
