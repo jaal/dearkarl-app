@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import style from "./App.module.css";
 import { formatKarlAddress } from "./karlAddress";
 import { ApiTokens } from "./ApiTokens";
+import { BuildNotes } from "./BuildNotes";
 import { CopyButton } from "./CopyButton";
 import { changeAddressName } from "./server";
 import { KARL_ADDRESS_DOMAIN } from "./karlAddress";
@@ -187,6 +188,8 @@ function Account(props: {
           <span className="v">{props.userEmail}</span>
         </div>
       </div>
+
+      <BuildNotes />
 
       <ApiTokens />
 

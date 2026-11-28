@@ -45,6 +45,7 @@ class UsersDB {
     await this.db.batch([
       this.db.prepare(`DELETE FROM api_tokens WHERE email = ?`).bind(email),
       this.db.prepare(`DELETE FROM login_codes WHERE email = ?`).bind(email),
+      this.db.prepare(`DELETE FROM build_notes WHERE email = ?`).bind(email),
       this.db.prepare(`DELETE FROM users WHERE email = ?`).bind(email),
     ]);
   }
@@ -186,6 +187,37 @@ export type TokenUser = { user: UserTableRow; tokenId: number };
  * Access to the `api_tokens` table — Personal Access Tokens used to
  * authenticate MCP clients. Only SHA-256 hashes of tokens are persisted.
  */
+/** Where consent came from: the sign-up box or the account page. */
+export type BuildNotesSource = "signup" | "account";
+
+/** The build-notes list (decisions 0011): a row means "yes, mail me". */
+export class BuildNotesDB {
+  constructor(private db: D1Database) {}
+
+  async isSubscribed(email: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(`SELECT 1 AS found FROM build_notes WHERE email = ?`)
+      .bind(email)
+      .first();
+    return row !== null;
+  }
+
+  /** Keeps the first consent's time and source if the row already exists. */
+  async subscribe(email: string, source: BuildNotesSource, now: number): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO build_notes (email, consented_at, source) VALUES (?, ?, ?)
+         ON CONFLICT(email) DO NOTHING`,
+      )
+      .bind(email, now, source)
+      .run();
+  }
+
+  async unsubscribe(email: string): Promise<void> {
+    await this.db.prepare(`DELETE FROM build_notes WHERE email = ?`).bind(email).run();
+  }
+}
+
 class ApiTokensDB {
   constructor(private readonly db: D1Database) {}
 

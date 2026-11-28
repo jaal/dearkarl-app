@@ -16,8 +16,10 @@ import {
   isTokensRequest,
   isTokensRevokeRequest,
   isAddressRequest,
+  isBuildNotesRequest,
 } from "../../shared/api";
-import UsersDB, { UserTableRow } from "../db";
+import UsersDB, { BuildNotesDB, UserTableRow } from "../db";
+import { buildNotesHandler } from "./buildNotes";
 import { getPayload, getSid, getValidToken, getUniqueLogin } from "./utils";
 import ErrorResponse, { ApiErrors } from "./errors";
 import { tokenHandler } from "./tokens";
@@ -47,10 +49,15 @@ function convertExpireToDate(expires_in: string) {
   return expiresTmp * 1000 + Date.now();
 }
 
+/** Who just signed up: their Google address, Karl local part, and build-notes choice. */
+export type NewAccount = { email: string; login: string; buildNotes: boolean };
+
 export async function loginHandler(
   request: Request,
   secret: string,
   db: Env["DB"],
+  /** Called once per account, after its row is stored. Must not throw. */
+  onNewAccount?: (account: NewAccount) => void,
 ) {
   // Token routes must be handled before getPayload: reading the body here would
   // consume it, and tokenHandler needs to parse the POST body itself.
@@ -60,6 +67,9 @@ export async function loginHandler(
   }
   if (isAddressRequest(url)) {
     return addressHandler(request, db);
+  }
+  if (isBuildNotesRequest(url)) {
+    return buildNotesHandler(request, db);
   }
   if (isSessionRequest(url)) {
     return sessionHandler(request, db);
@@ -116,8 +126,15 @@ export async function loginHandler(
       atob(jwtPayload.replace(/-/g, "+").replace(/_/g, "/")),
     );
     const usersDb = new UsersDB(db);
+    const buildNotes = payload.buildNotes === true;
 
     const user = (await usersDb.getUser(decoded.email)) as any;
+
+    // No account without the terms box (decisions 0013). The page will not
+    // send the user to Google unticked; this is the check that counts.
+    // Returning users accepted when they signed up, so it is not asked again.
+    if (user === null && payload.acceptedTerms !== true)
+      return new ErrorResponse(ApiErrors.TermsNotAccepted);
 
     // Existing users keep their login; new users get a unique one derived from
     // their email (re-rolled until it doesn't collide with a stored login).
@@ -146,6 +163,8 @@ export async function loginHandler(
     if (user === null) {
       try {
         await usersDb.addUser(userRow);
+        if (buildNotes) await new BuildNotesDB(db).subscribe(userRow.email, "signup", Date.now());
+        onNewAccount?.({ email: userRow.email, login, buildNotes });
       } catch (e) {
         // A parallel sign-in for the same new account won the insert (a
         // double-submitted callback). Join it instead of failing: keep the
@@ -158,6 +177,8 @@ export async function loginHandler(
       }
     } else {
       await usersDb.updateUserTokens(userRow);
+      // A returning user who ticked the box on the sign-up screen asked too.
+      if (buildNotes) await new BuildNotesDB(db).subscribe(userRow.email, "signup", Date.now());
     }
 
     // Google gives refresh_token_expires_in in seconds, and only while the
