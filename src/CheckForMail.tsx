@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { AutoCheck } from "./AutoCheck";
-import { STEP_COUNT, Steps } from "./Steps";
+import { Steps } from "./Steps";
 
 /**
  * Onboarding step 4: once Claude Code has reached /mcp with the line from
@@ -15,7 +15,7 @@ function CheckForMail(props: { onDone: () => void }): React.JSX.Element {
       <Steps current={4} />
 
       <div className="card narrow">
-        <p className="eyebrow">Step {STEP_COUNT} of {STEP_COUNT} · optional</p>
+        <p className="eyebrow">Optional</p>
         <h1>Let Claude check for new mail</h1>
         <p className="lede">
           One more paste, and Claude tells you what arrived each time you start
