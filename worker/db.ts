@@ -7,6 +7,11 @@ export interface UserTableRow {
   refresh_token?: string | null;
   refresh_expires?: number | null;
   session_id?: string | null;
+  /** Random id (decisions 0015); never derived from the email. */
+  user_id?: string | null;
+  created_at?: number | null;
+  terms_accepted_at?: number | null;
+  terms_version?: string | null;
 }
 
 class UsersDB {
@@ -43,6 +48,17 @@ class UsersDB {
    */
   async deleteAccount(email: string): Promise<void> {
     await this.db.batch([
+      // Traces are kept two years (privacy §10); expire the old ones here, so
+      // no scheduled job is needed.
+      this.db.prepare(`DELETE FROM deleted_accounts WHERE deleted_on < date('now', '-2 years')`),
+      // The trace (decisions 0015): id and days only, no address.
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO deleted_accounts (user_id, created_on, deleted_on)
+           SELECT user_id, date(created_at / 1000, 'unixepoch'), date('now')
+           FROM users WHERE email = ? AND user_id IS NOT NULL`,
+        )
+        .bind(email),
       this.db.prepare(`DELETE FROM api_tokens WHERE email = ?`).bind(email),
       this.db.prepare(`DELETE FROM login_codes WHERE email = ?`).bind(email),
       this.db.prepare(`DELETE FROM build_notes WHERE email = ?`).bind(email),
@@ -110,8 +126,9 @@ class UsersDB {
   async addUser(user: UserTableRow): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO users (email, login, access_token, access_expires, refresh_token, refresh_expires, session_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (email, login, access_token, access_expires, refresh_token, refresh_expires, session_id,
+                            user_id, created_at, terms_accepted_at, terms_version)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         user.email,
@@ -121,7 +138,25 @@ class UsersDB {
         user.refresh_token ?? null,
         user.refresh_expires ?? null,
         user.session_id ?? null,
+        user.user_id ?? null,
+        user.created_at ?? null,
+        user.terms_accepted_at ?? null,
+        user.terms_version ?? null,
       )
+      .run();
+  }
+
+  /**
+   * Record that an account accepted the terms, for accounts made before
+   * acceptance was stored. Keeps an earlier acceptance as it is.
+   */
+  async recordTermsAcceptance(email: string, version: string, now: number): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users SET terms_accepted_at = ?, terms_version = ?
+         WHERE email = ? AND terms_accepted_at IS NULL`,
+      )
+      .bind(now, version, email)
       .run();
   }
 

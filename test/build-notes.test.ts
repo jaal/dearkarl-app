@@ -9,6 +9,7 @@ const MIGRATIONS = [
   "0003_unknown_sender_notices.sql",
   "0004_login_codes.sql",
   "0005_build_notes.sql",
+  "0006_account_record.sql",
 ];
 
 async function setup() {
