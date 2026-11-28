@@ -20,6 +20,7 @@ import {
 } from "../../shared/api";
 import UsersDB, { BuildNotesDB, UserTableRow } from "../db";
 import { buildNotesHandler } from "./buildNotes";
+import { TERMS_VERSION } from "../../shared/legal";
 import { getPayload, getSid, getValidToken, getUniqueLogin } from "./utils";
 import ErrorResponse, { ApiErrors } from "./errors";
 import { tokenHandler } from "./tokens";
@@ -160,10 +161,15 @@ export async function loginHandler(
       session_id: crypto.randomUUID(),
     };
 
+    const now = Date.now();
     if (user === null) {
+      userRow.user_id = crypto.randomUUID();
+      userRow.created_at = now;
+      userRow.terms_accepted_at = now;
+      userRow.terms_version = TERMS_VERSION;
       try {
         await usersDb.addUser(userRow);
-        if (buildNotes) await new BuildNotesDB(db).subscribe(userRow.email, "signup", Date.now());
+        if (buildNotes) await new BuildNotesDB(db).subscribe(userRow.email, "signup", now);
         onNewAccount?.({ email: userRow.email, login, buildNotes });
       } catch (e) {
         // A parallel sign-in for the same new account won the insert (a
@@ -177,8 +183,12 @@ export async function loginHandler(
       }
     } else {
       await usersDb.updateUserTokens(userRow);
+      // An account from before acceptance was stored, signing in through
+      // the sign-up screen: its tick is the first one we can record.
+      if (payload.acceptedTerms === true)
+        await usersDb.recordTermsAcceptance(userRow.email, TERMS_VERSION, now);
       // A returning user who ticked the box on the sign-up screen asked too.
-      if (buildNotes) await new BuildNotesDB(db).subscribe(userRow.email, "signup", Date.now());
+      if (buildNotes) await new BuildNotesDB(db).subscribe(userRow.email, "signup", now);
     }
 
     // Google gives refresh_token_expires_in in seconds, and only while the

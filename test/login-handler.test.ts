@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   loginExists: vi.fn(),
   addressNameTaken: vi.fn(),
   subscribe: vi.fn(),
+  recordTermsAcceptance: vi.fn(),
 }));
 
 const DRIVE_GRANT =
@@ -41,6 +42,7 @@ vi.mock("../worker/db", () => ({
     updateUserTokens = mocks.updateUserTokens;
     loginExists = mocks.loginExists;
     addressNameTaken = mocks.addressNameTaken;
+    recordTermsAcceptance = mocks.recordTermsAcceptance;
   },
   BuildNotesDB: class {
     subscribe = mocks.subscribe;
@@ -169,6 +171,26 @@ describe("/api/code", () => {
       body: JSON.stringify({ code: "abc", ...consents }),
     });
   }
+
+  it("stores a random id, the creation time and the accepted terms version on a new account", async () => {
+    mocks.getUser.mockResolvedValue(null);
+    mocks.loginExists.mockResolvedValue(false);
+    await loginHandler(codeRequest(), SECRET, noDb);
+    const row = mocks.addUser.mock.calls[0][0];
+    expect(row.user_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(row.user_id).not.toContain("user");
+    expect(row.created_at).toEqual(expect.any(Number));
+    expect(row.terms_accepted_at).toBe(row.created_at);
+    expect(row.terms_version).toBe("2026-11-25");
+  });
+
+  it("records the terms for an older account only when its user ticked them", async () => {
+    mocks.getUser.mockResolvedValue({ email: "user@example.com", login: "karl" });
+    await loginHandler(codeRequest({}), SECRET, noDb);
+    expect(mocks.recordTermsAcceptance).not.toHaveBeenCalled();
+    await loginHandler(codeRequest({ acceptedTerms: true }), SECRET, noDb);
+    expect(mocks.recordTermsAcceptance).toHaveBeenCalledWith("user@example.com", "2026-11-25", expect.any(Number));
+  });
 
   it("makes no account when the terms box was not ticked", async () => {
     mocks.getUser.mockResolvedValue(null);
