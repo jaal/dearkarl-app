@@ -193,6 +193,44 @@ p:last-child { margin-bottom: 0; }
 .btn svg { width: 17px; height: 17px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 28px; }
 
+/* ---------- sign-up CTA while the terms are unticked ----------
+   Looks off, but stays hoverable and clickable so it can say why (the tip),
+   and a press marks the terms box (.optin.nudge). */
+.btn.is-off, .btn.is-off:hover, .btn.is-off:active,
+.dk .btn.is-off, .dk .btn.is-off:hover, .dk .btn.is-off:active {
+  background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed;
+}
+.cta-wrap { position: relative; display: inline-flex; }
+.cta-tip {
+  position: absolute; left: calc(100% + 14px); top: 50%; z-index: 2;
+  width: max-content; max-width: 260px;
+  padding: 8px 12px; border-radius: 6px;
+  background: var(--ink); color: var(--accent-ink);
+  font-size: .84rem; line-height: 1.4;
+  opacity: 0; transform: translate(-4px, -50%); pointer-events: none;
+  transition: opacity .15s, transform .15s;
+}
+.cta-tip::before {
+  content: ""; position: absolute; left: -5px; top: calc(50% - 5px);
+  width: 10px; height: 10px; background: var(--ink); transform: rotate(45deg);
+}
+.cta-wrap:hover .cta-tip, .cta-wrap:focus-within .cta-tip, .cta-tip.show {
+  opacity: 1; transform: translate(0, -50%);
+}
+/* Too narrow for a tip beside the button: put it underneath, with room. */
+@media (max-width: 640px) {
+  .cta-tip { left: 0; top: calc(100% + 10px); transform: translateY(-4px); max-width: 80vw; }
+  .cta-tip::before { left: 22px; top: -5px; }
+  .cta-wrap:hover .cta-tip, .cta-wrap:focus-within .cta-tip, .cta-tip.show { transform: none; }
+  .btn-row:has(.cta-tip) + .optin { margin-top: 64px; }
+}
+.optin.nudge { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); animation: nudge .35s ease-in-out 2; }
+@keyframes nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cta-tip { transition: none; }
+  .optin.nudge { animation: none; }
+}
+
 /* ---------- select-all block + copy ---------- */
 .copyrow { position: relative; margin: 0 0 14px; }
 .mono {
