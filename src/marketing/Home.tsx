@@ -48,9 +48,17 @@ const FAQ = [
   },
   {
     q: "Does this page track me?",
-    a: `<p>No. There are no analytics, no tracking or ad cookies, and nothing loads from
-        anyone else — not even the fonts. The only cookie is the one that keeps you signed in,
-        and it exists only after you sign in.</p>`,
+    a: `<p>Only if you say yes. On your first visit we ask once whether we may count it
+        with PostHog analytics. Say no, or don't answer, and PostHog never starts: nothing is
+        sent and nothing is stored on your device.</p>
+        <p>If you say yes, a random visitor ID is kept in a cookie and in your browser for up
+        to 365 days, and we see which pages you read and where you came from. The events go
+        through dearkarl.com to PostHog's servers in the EU. We keep your country, not your IP
+        address or city, and session recordings and heatmaps are off. You can change your
+        answer any time under <em>Cookie settings</em>, at the bottom of every page.</p>
+        <p>There are no ad cookies, and nothing loads from anyone else — not even the fonts.
+        Signing in sets one more cookie, the one that keeps you signed in. The details are in
+        the <a href="/privacy">privacy notice</a>.</p>`,
   },
   {
     q: "Is the code public?",
