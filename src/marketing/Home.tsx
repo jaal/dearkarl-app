@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import Base from "./Base";
 import usePageMeta from "./usePageMeta";
 import useSignedIn from "./useSignedIn";
@@ -199,8 +200,9 @@ export default function Home(): React.JSX.Element {
             <h4>Karl hands you an address</h4>
             <p>
               Something like <code>claude-olek-x7k2m9@in.dearkarl.com</code>. It is
-              yours and it is secret. Only mail from addresses you have named
-              gets through; anything else is turned away, not saved.
+              yours and it is secret. Only mail from the Google address you
+              signed in with gets through; anything else is turned away, not
+              saved.
             </p>
           </li>
           <li>
@@ -224,6 +226,10 @@ export default function Home(): React.JSX.Element {
             </p>
           </li>
         </ol>
+        <p className="small">
+          Every step, what it allows and what it does not:{" "}
+          <Link to="/forward-to-claude">Forward emails to Claude →</Link>
+        </p>
       </section>
 
       <div className="alt-card">

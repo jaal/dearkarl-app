@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  continueWithGoogle,
   googleConsent,
   mailTo,
   mcp,
@@ -35,13 +36,13 @@ test.describe("1. A new visitor signs up", () => {
   test("declines Google's consent, then changes their mind", async ({ page, request }) => {
     const email = newEmail();
     await page.goto("/app");
-    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await continueWithGoogle(page);
     await googleConsent(page, email, false);
     await expect(page.getByRole("heading", { name: "You didn't approve it" })).toBeVisible();
     expect((await stub(request, email)).drive).toEqual([]);
 
     await page.getByRole("button", { name: "Try again" }).click();
-    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await continueWithGoogle(page);
     await googleConsent(page, email);
     await expect(page.getByRole("heading", { name: "This is your address" })).toBeVisible();
   });
@@ -49,7 +50,7 @@ test.describe("1. A new visitor signs up", () => {
   test("signs in but leaves Google's Drive box unticked: no account, asked again", async ({ page }) => {
     const email = newEmail();
     await page.goto("/app");
-    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await continueWithGoogle(page);
     await googleConsent(page, email, true, false);
     await expect(page.getByRole("heading", { name: "Drive access wasn't ticked" })).toBeVisible();
     // No session was started (page.request shares the browser's cookies).
@@ -259,7 +260,7 @@ test.describe("4. Google access is lost", () => {
 test.describe("5. Tokens and leaving", () => {
   test("step 4 waits for Claude Code, and 'Reveal anyway' shows the prompt without it", async ({ page, request }) => {
     await page.goto("/app");
-    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await continueWithGoogle(page);
     await googleConsent(page, newEmail());
     await page.getByRole("button", { name: "Next: connect Claude Code" }).click();
     await page.getByRole("button", { name: "Generate my token" }).click();
@@ -351,7 +352,7 @@ test.describe("6. The site around it", () => {
 
   test("no mock-up notes or stale promises on the onboarding pages", async ({ page }) => {
     await page.goto("/app");
-    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await continueWithGoogle(page);
     await googleConsent(page, newEmail());
     const leftovers = /inert in this mock|lorem|TODO|bounces/i;
     await expect(page.getByRole("heading", { name: "This is your address" })).toBeVisible();
