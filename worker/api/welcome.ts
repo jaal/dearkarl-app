@@ -27,7 +27,7 @@ export async function notifyNewAccount(
     creds,
     newAccountSubject(account.email),
     // The Karl address stays out of mail; it is in the users table.
-    `New DearKarl account: ${account.email} · ${new Date().toISOString()}`,
+    `New DearKarl account: ${account.email} · Build notes (marketing): ${account.buildNotes ? "yes" : "no"} · ${new Date().toISOString()}`,
     env.DIAGNOSTIC_EMAIL,
   );
 }
