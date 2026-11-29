@@ -1,3 +1,4 @@
+import { Analytics, noAnalytics } from "../analytics";
 import { deleteAccountHandler, sessionHandler } from "./account";
 import GoogleToken from "../google/token";
 import { hasDriveScope } from "../google/scope";
@@ -59,6 +60,7 @@ export async function loginHandler(
   db: Env["DB"],
   /** Called once per account, after its row is stored. Must not throw. */
   onNewAccount?: (account: NewAccount) => void,
+  analytics: Analytics = noAnalytics,
 ) {
   // Token routes must be handled before getPayload: reading the body here would
   // consume it, and tokenHandler needs to parse the POST body itself.
@@ -67,7 +69,7 @@ export async function loginHandler(
     return tokenHandler(request, db);
   }
   if (isAddressRequest(url)) {
-    return addressHandler(request, db);
+    return addressHandler(request, db, undefined, analytics);
   }
   if (isBuildNotesRequest(url)) {
     return buildNotesHandler(request, db);
@@ -171,6 +173,8 @@ export async function loginHandler(
         await usersDb.addUser(userRow);
         if (buildNotes) await new BuildNotesDB(db).subscribe(userRow.email, "signup", now);
         onNewAccount?.({ email: userRow.email, login, buildNotes });
+        analytics.account(userRow.email, "account_created", {});
+        analytics.account(userRow.email, "drive_connected", { reconnect: false });
       } catch (e) {
         // A parallel sign-in for the same new account won the insert (a
         // double-submitted callback). Join it instead of failing: keep the
@@ -183,6 +187,7 @@ export async function loginHandler(
       }
     } else {
       await usersDb.updateUserTokens(userRow);
+      analytics.account(userRow.email, "drive_connected", { reconnect: true });
       // An account from before acceptance was stored, signing in through
       // the sign-up screen: its tick is the first one we can record.
       if (payload.acceptedTerms === true)

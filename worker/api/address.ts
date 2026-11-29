@@ -1,3 +1,4 @@
+import { Analytics, noAnalytics } from "../analytics";
 import {
   type ChangeAddressResponse,
   isChangeAddressRequest,
@@ -28,6 +29,7 @@ export async function addressHandler(
   request: Request,
   db: Env["DB"],
   randomInt: RandomInt = cryptoRandomInt,
+  analytics: Analytics = noAnalytics,
 ): Promise<Response> {
   if (request.method !== "POST")
     return new ErrorResponse(ApiErrors.InvalidRequest);
@@ -61,6 +63,7 @@ export async function addressHandler(
     return new ErrorResponse(ApiErrors.AddressTaken);
   }
 
+  analytics.account(user.email, "address_changed", {});
   const body: ChangeAddressResponse = { karlEmail: login };
   return new Response(JSON.stringify(body), {
     status: 200,
