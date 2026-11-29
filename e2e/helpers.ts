@@ -110,9 +110,13 @@ export interface NewAccount {
  * ticked, so tick it first wherever the page shows it.
  */
 export async function continueWithGoogle(page: Page): Promise<void> {
+  const button = page.getByRole("button", { name: "Continue with Google" });
+  // Wait for the form first: after "Try again" it renders a moment later, and
+  // a count() taken before that would skip the box and leave the button off.
+  await button.waitFor();
   const terms = page.getByRole("checkbox", { name: /I accept the Terms of use/ });
   if (await terms.count()) await terms.check();
-  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await button.click();
 }
 
 export async function signUp(page: Page, email = newEmail()): Promise<NewAccount> {
