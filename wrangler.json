@@ -16,6 +16,7 @@
   "upload_source_maps": true,
   "assets": {
     "not_found_handling": "single-page-application",
+    "html_handling": "drop-trailing-slash",
     "run_worker_first": [
       "/api/*",
       "/mcp",

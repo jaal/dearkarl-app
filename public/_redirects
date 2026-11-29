@@ -1,0 +1,5 @@
+# The Polish legal documents live on the same pages as the English ones, under
+# #pl. Answered by static hosting before any page loads, so a crawler following
+# an old link gets a real 301 instead of an empty page.
+/regulamin             /terms#pl     301
+/polityka-prywatnosci  /privacy#pl   301

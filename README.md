@@ -4,6 +4,14 @@
 it lands as a plain markdown file your AI can read. It never asks for your
 mailbox.
 
+**Can you forward emails to Claude?** Not directly: as of November 2026, Claude
+has no email address of its own. dearkarl gives you one. Use the hosted version
+at [dearkarl.com](https://dearkarl.com/forward-to-claude) (sign in with Google,
+free for now), or run the open-source version in [`self-hosted/`](self-hosted/)
+on your own Cloudflare domain. Claude Code or the Claude apps then read what you
+forwarded through a read-only MCP connector. dearkarl is independent and not
+made or endorsed by Anthropic.
+
 This repository holds both versions of dearkarl:
 
 | Directory | What it is | Licence |

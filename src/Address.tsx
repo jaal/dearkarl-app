@@ -1,5 +1,5 @@
 import React from "react";
-import { STEP_COUNT, Steps } from "./Steps";
+import { Steps } from "./Steps";
 import { CopyButton } from "./CopyButton";
 import { formatKarlAddress } from "./karlAddress";
 
@@ -16,7 +16,6 @@ function Address(props: {
       <Steps current={2} />
 
       <div className="card narrow">
-        <p className="eyebrow">Step 2 of {STEP_COUNT}</p>
         <h1>This is your address</h1>
 
         <div className="copyrow">

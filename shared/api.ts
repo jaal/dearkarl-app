@@ -22,7 +22,25 @@ export const ApiPaths = {
   session: api("session"),
   loginEmail: api("login/email"),
   loginVerify: api("login/verify"),
+  buildNotes: api("build-notes"),
 } as const;
+
+/** `GET /api/build-notes` answers, and `POST` takes, `{ subscribed }`. */
+export interface BuildNotesState {
+  subscribed: boolean;
+}
+
+export function isBuildNotesState(value: unknown): value is BuildNotesState {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as BuildNotesState).subscribed === "boolean"
+  );
+}
+
+export function isBuildNotesRequest(url: URL) {
+  return url.pathname === ApiPaths.buildNotes;
+}
 
 /** `POST /api/login/email`: mail a sign-in code to this address. */
 export interface LoginCodeRequest {
@@ -113,6 +131,10 @@ type RequestPayloadLogin = {
 
 type RequestPayloadCode = {
   code: string;
+  /** The required terms box on sign-up (decisions 0013). Checked, never stored. */
+  acceptedTerms?: boolean;
+  /** The optional build-notes box on sign-up (decisions 0011). */
+  buildNotes?: boolean;
 };
 
 export function isRequestPayloadCode(

@@ -23,6 +23,18 @@ export async function stub(request: APIRequestContext, email: string): Promise<S
   return res.json();
 }
 
+// Subjects of the mails Karl sends (worker/api/messages.ts). Since #21 a new
+// account gets a welcome mail, and the first email saved gets its own
+// confirmation; every later save gets the plain one.
+export const WELCOME = /^Your DearKarl account is ready$/;
+export const FIRST_SAVED = /^Congratulations, your first email is saved$/;
+export const SAVED = /^Saved to your Google Drive$/;
+
+/** Karl's mail to `email`, without the welcome mail every new account gets. */
+export async function outboxAfterWelcome(request: APIRequestContext, email: string): Promise<StubMail[]> {
+  return (await stub(request, email)).outbox.filter((m) => !WELCOME.test(m.subject));
+}
+
 /** Waits until Karl has sent `email` a mail whose subject matches. */
 export async function mailTo(
   request: APIRequestContext,
@@ -92,11 +104,22 @@ export interface NewAccount {
  * three onboarding steps → account page. Returns the Karl address and the
  * MCP token the page showed.
  */
+/**
+ * Click "Continue with Google" on the sign-up page. Since the required terms
+ * box (PR #21) the button stays disabled until "I accept the Terms of use" is
+ * ticked, so tick it first wherever the page shows it.
+ */
+export async function continueWithGoogle(page: Page): Promise<void> {
+  const terms = page.getByRole("checkbox", { name: /I accept the Terms of use/ });
+  if (await terms.count()) await terms.check();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+}
+
 export async function signUp(page: Page, email = newEmail()): Promise<NewAccount> {
   await page.goto("/");
   await page.getByRole("link", { name: "Create your free address" }).first().click();
   await expect(page.getByRole("heading", { name: "Sign in with Google" })).toBeVisible();
-  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await continueWithGoogle(page);
   await googleConsent(page, email);
 
   await expect(page.getByRole("heading", { name: "This is your address" })).toBeVisible();

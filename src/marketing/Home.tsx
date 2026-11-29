@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import Base from "./Base";
 import usePageMeta from "./usePageMeta";
 import useSignedIn from "./useSignedIn";
@@ -48,9 +49,17 @@ const FAQ = [
   },
   {
     q: "Does this page track me?",
-    a: `<p>No. There are no analytics, no tracking or ad cookies, and nothing loads from
-        anyone else — not even the fonts. The only cookie is the one that keeps you signed in,
-        and it exists only after you sign in.</p>`,
+    a: `<p>Only if you say yes. On your first visit we ask once whether we may count it
+        with PostHog analytics. Say no, or don't answer, and PostHog never starts: nothing is
+        sent and nothing is stored on your device.</p>
+        <p>If you say yes, a random visitor ID is kept in a cookie and in your browser for up
+        to 365 days, and we see which pages you read and where you came from. The events go
+        through dearkarl.com to PostHog's servers in the EU. We keep your country, not your IP
+        address or city, and session recordings and heatmaps are off. You can change your
+        answer any time under <em>Cookie settings</em>, at the bottom of every page.</p>
+        <p>There are no ad cookies, and nothing loads from anyone else — not even the fonts.
+        Signing in sets one more cookie, the one that keeps you signed in. The details are in
+        the <a href="/privacy">privacy notice</a>.</p>`,
   },
   {
     q: "Is the code public?",
@@ -191,8 +200,9 @@ export default function Home(): React.JSX.Element {
             <h4>Karl hands you an address</h4>
             <p>
               Something like <code>claude-olek-x7k2m9@in.dearkarl.com</code>. It is
-              yours and it is secret. Only mail from addresses you have named
-              gets through; anything else is turned away, not saved.
+              yours and it is secret. Only mail from the Google address you
+              signed in with gets through; anything else is turned away, not
+              saved.
             </p>
           </li>
           <li>
@@ -216,6 +226,10 @@ export default function Home(): React.JSX.Element {
             </p>
           </li>
         </ol>
+        <p className="small">
+          Every step, what it allows and what it does not:{" "}
+          <Link to="/forward-to-claude">Forward emails to Claude →</Link>
+        </p>
       </section>
 
       <div className="alt-card">
