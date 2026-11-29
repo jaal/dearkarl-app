@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.dearkarl/dearkarl",
+  "title": "dearkarl",
+  "description": "Read only the emails you forward to your secret address, as markdown files. Never your mailbox.",
+  "version": "1.0.0",
+  "websiteUrl": "https://dearkarl.com/forward-to-claude",
+  "repository": {
+    "url": "https://github.com/jaal/dearkarl-app",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://dearkarl.com/icon.png",
+      "mimeType": "image/png"
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://dearkarl.com/mcp"
+    }
+  ]
+}
