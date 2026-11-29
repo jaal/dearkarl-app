@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import loginHandler from "../worker/api/login";
+import { TERMS_VERSION } from "../shared/legal";
 
 // Shared mocks: the handler news up GoogleToken and UsersDB internally, so we
 // replace those modules and control their methods from the test. hoisted() keeps
@@ -181,7 +182,7 @@ describe("/api/code", () => {
     expect(row.user_id).not.toContain("user");
     expect(row.created_at).toEqual(expect.any(Number));
     expect(row.terms_accepted_at).toBe(row.created_at);
-    expect(row.terms_version).toBe("2026-11-25");
+    expect(row.terms_version).toBe(TERMS_VERSION);
   });
 
   it("records the terms for an older account only when its user ticked them", async () => {
@@ -189,7 +190,7 @@ describe("/api/code", () => {
     await loginHandler(codeRequest({}), SECRET, noDb);
     expect(mocks.recordTermsAcceptance).not.toHaveBeenCalled();
     await loginHandler(codeRequest({ acceptedTerms: true }), SECRET, noDb);
-    expect(mocks.recordTermsAcceptance).toHaveBeenCalledWith("user@example.com", "2026-11-25", expect.any(Number));
+    expect(mocks.recordTermsAcceptance).toHaveBeenCalledWith("user@example.com", TERMS_VERSION, expect.any(Number));
   });
 
   it("makes no account when the terms box was not ticked", async () => {
