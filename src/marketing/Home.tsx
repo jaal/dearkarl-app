@@ -59,7 +59,12 @@ const FAQ = [
         answer any time under <em>Cookie settings</em>, at the bottom of every page.</p>
         <p>There are no ad cookies, and nothing loads from anyone else — not even the fonts.
         Signing in sets one more cookie, the one that keeps you signed in. The details are in
-        the <a href="/privacy">privacy notice</a>.</p>`,
+        the <a href="/privacy">privacy notice</a>.</p>
+        <p>If you have an account, our server also tells PostHog the steps of the service:
+        account created, Drive and Claude connected, each mail saved or not, Claude reading the
+        folder. Those events carry a pseudonymous ID made from your email address, never what a
+        mail says or who sent it, and are never joined to the page analytics. Deleting your
+        account deletes them. See §9 of the <a href="/privacy">privacy notice</a>.</p>`,
   },
   {
     q: "Is the code public?",
