@@ -28,6 +28,8 @@ export const KARL_SCOPE = "karl:read";
 export interface KarlProps {
   /** The account's Google email; looked up again on every MCP request. */
   email: string;
+  /** How Claude got in: a personal token or an OAuth grant. Older grants lack it. */
+  via?: "pat" | "oauth";
 }
 
 type Handler = (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>;
@@ -64,7 +66,7 @@ function providerOptions(
       const found = await tokensDb.findUserByTokenHash(await sha256Hex(token), Date.now());
       if (!found) return null;
       await tokensDb.touchToken(found.tokenId, Date.now()).catch(() => {});
-      return { props: { email: found.user.email } satisfies KarlProps, audience: resource };
+      return { props: { email: found.user.email, via: "pat" } satisfies KarlProps, audience: resource };
     },
   };
 }
@@ -213,7 +215,7 @@ export async function authorizeHandler(request: Request, env: Env): Promise<Resp
       const approved = await oauth.approveConsent(request, handle, {
         scope: [KARL_SCOPE, "offline_access"],
       });
-      const props: KarlProps = { email: user.email };
+      const props: KarlProps = { email: user.email, via: "oauth" };
       const { redirectTo } = await oauth.completeAuthorization({
         request: approved.request,
         userId: user.email,

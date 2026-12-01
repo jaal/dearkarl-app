@@ -5,6 +5,7 @@ import GoogleToken from "../google/token";
 import UsersDB, { UserTableRow } from "../db";
 import { getValidToken } from "../api/utils";
 import { APP_URL, SITE_ORIGIN } from "../../shared/urls";
+import { Analytics, noAnalytics } from "../analytics";
 
 /** Thrown when the user's Drive token cannot be obtained/refreshed. */
 export class ReauthNeededError extends Error {
@@ -22,6 +23,7 @@ type Deps = {
   user: UserTableRow;
   client: GoogleToken;
   db: Env["DB"];
+  analytics?: Analytics;
 };
 
 function driveErrorResult(e: unknown) {
@@ -44,6 +46,17 @@ function driveErrorResult(e: unknown) {
  */
 export function createMcpServer(deps: Deps): McpServer {
   const { user, client, db } = deps;
+  const analytics = deps.analytics ?? noAnalytics;
+  const tool = (name: "list_files" | "read_file") => ({
+    ok: () => analytics.account(user.email, "mcp_call", { tool: name, outcome: "ok" }),
+    failed: (e: unknown) =>
+      analytics.account(user.email, "mcp_call", {
+        tool: name,
+        outcome: "error",
+        error_class:
+          e instanceof DriveAuthError || e instanceof ReauthNeededError ? "drive_auth" : "drive_error",
+      }),
+  });
   const server = new McpServer({
     name: "dear-karl",
     title: "DearKarl",
@@ -82,6 +95,7 @@ export function createMcpServer(deps: Deps): McpServer {
       try {
         const { drive: gdrive, folderId } = await driveFolder();
         const files = await gdrive.listFiles(folderId);
+        tool("list_files").ok();
         return {
           content: [{ type: "text" as const, text: JSON.stringify(files, null, 2) }],
           // Object-shaped on purpose: the 2025 wire requires structuredContent
@@ -89,6 +103,7 @@ export function createMcpServer(deps: Deps): McpServer {
           structuredContent: { files },
         };
       } catch (e) {
+        tool("list_files").failed(e);
         return driveErrorResult(e);
       }
     },
@@ -162,6 +177,7 @@ export function createMcpServer(deps: Deps): McpServer {
 
         const fileMeta = meta ?? (await gdrive.getFileMeta(fileId));
         const { content, truncated } = await gdrive.getFileContent(fileId, fileMeta.mimeType);
+        tool("read_file").ok();
         return {
           content: [{ type: "text" as const, text: content }],
           structuredContent: {
@@ -173,6 +189,7 @@ export function createMcpServer(deps: Deps): McpServer {
           },
         };
       } catch (e) {
+        tool("read_file").failed(e);
         return driveErrorResult(e);
       }
     },
