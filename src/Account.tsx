@@ -90,6 +90,8 @@ function Account(props: {
   userEmail: string;
   /** Just came back from /app/reconnect with fresh Google access. */
   reconnected?: boolean;
+  /** Signed up with a Google address that already had an account. */
+  existingAccount?: boolean;
   /** False when Karl cannot save to their Drive right now. */
   driveConnected?: boolean;
   error?: string;
@@ -129,6 +131,14 @@ function Account(props: {
         <p className="status">
           <span className="led" aria-hidden="true" />
           Connected — mail is landing in your Drive folder.
+        </p>
+      )}
+
+      {props.existingAccount && (
+        <p className="notice" role="status" style={{ marginTop: 16 }}>
+          <b>You already had an account with this Google address,</b> so we
+          signed you in to it. Your Karl address and your folder are the same
+          as before.
         </p>
       )}
 

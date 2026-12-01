@@ -74,6 +74,30 @@ describe("sign-up boxes", () => {
     expect(sessionStorage.getItem("dk_signup_terms")).toBeNull();
   });
 
+  it("tells someone who signed up with an existing account that they were signed in to it", async () => {
+    sessionStorage.setItem("dk_signup_terms", "1");
+    mocked.requestToken.mockResolvedValue({ isNewUser: false } as never);
+    render(<MemoryRouter><App code="ok" /></MemoryRouter>);
+    await waitFor(() => expect(location.href).toBe("/app"));
+    cleanup();
+
+    mocked.getActiveSession.mockResolvedValue(session as never);
+    render(<MemoryRouter><App code={null} /></MemoryRouter>);
+    expect(await screen.findByText(/You already had an account/)).toBeTruthy();
+  });
+
+  it("says nothing of the kind after a plain log-in", async () => {
+    mocked.requestToken.mockResolvedValue({ isNewUser: false } as never);
+    render(<MemoryRouter><App code="ok" /></MemoryRouter>);
+    await waitFor(() => expect(location.href).toBe("/app"));
+    cleanup();
+
+    mocked.getActiveSession.mockResolvedValue(session as never);
+    render(<MemoryRouter><App code={null} /></MemoryRouter>);
+    await screen.findByText(/Leaving/);
+    expect(screen.queryByText(/You already had an account/)).toBeNull();
+  });
+
   it("says why, on the sign-in page, when the server refused for the terms", async () => {
     mocked.requestToken.mockResolvedValue("terms-not-accepted" as never);
     render(<MemoryRouter><App code="ok" /></MemoryRouter>);
