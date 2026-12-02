@@ -26,6 +26,8 @@ import { getPayload, getSid, getValidToken, getUniqueLogin } from "./utils";
 import ErrorResponse, { ApiErrors } from "./errors";
 import { tokenHandler } from "./tokens";
 import { addressHandler } from "./address";
+import { type GitHubAppConfig } from "../github/app";
+import { GitHubStore, providerOf } from "../storage";
 
 /** Session cookie lifetime when Google does not bound it: 30 days. */
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
@@ -52,7 +54,13 @@ function convertExpireToDate(expires_in: string) {
 }
 
 /** Who just signed up: their Google address, Karl local part, and build-notes choice. */
-export type NewAccount = { email: string; login: string; buildNotes: boolean };
+export type NewAccount = {
+  email: string;
+  login: string;
+  buildNotes: boolean;
+  /** Where the account saves; Google sign-up = Drive. */
+  dest?: "gdrive" | "github";
+};
 
 export async function loginHandler(
   request: Request,
@@ -61,6 +69,8 @@ export async function loginHandler(
   /** Called once per account, after its row is stored. Must not throw. */
   onNewAccount?: (account: NewAccount) => void,
   analytics: Analytics = noAnalytics,
+  /** The GitHub App, when this deployment has one (decisions/0016). */
+  github: GitHubAppConfig | null = null,
 ) {
   // Token routes must be handled before getPayload: reading the body here would
   // consume it, and tokenHandler needs to parse the POST body itself.
@@ -75,10 +85,10 @@ export async function loginHandler(
     return buildNotesHandler(request, db);
   }
   if (isSessionRequest(url)) {
-    return sessionHandler(request, db);
+    return sessionHandler(request, db, github !== null);
   }
   if (isAccountDeleteRequest(url)) {
-    return deleteAccountHandler(request, db, new GoogleToken(secret));
+    return deleteAccountHandler(request, db, new GoogleToken(secret), github);
   }
 
   const payload: RequestPayload | null = await getPayload(request);
@@ -220,13 +230,30 @@ export async function loginHandler(
     if (!user) return new ErrorResponse(ApiErrors.NoUser);
 
     // Signed in either way; driveConnected says whether Karl can still
-    // save to their Drive (access revoked, expired, or the box unticked).
-    const accessToken = await getValidToken(user, client, usersDb);
+    // save to their storage (access revoked, expired, the box unticked, the
+    // App removed, no repo picked, or the repo made public).
+    const storage = providerOf(user);
+    let connected = false;
+    if (storage === "github") {
+      if (github && user.gh_installation_id && user.gh_repo_id) {
+        try {
+          await new GitHubStore(github, user.gh_installation_id, user.gh_repo_id).repoName();
+          connected = true;
+        } catch {
+          connected = false;
+        }
+      }
+    } else {
+      connected = (await getValidToken(user, client, usersDb)) !== null;
+    }
 
     let responsePayload: ActiveSession = {
       userEmail: user.email,
       karlEmail: user.login ?? "Invalid",
-      driveConnected: accessToken !== null,
+      driveConnected: connected,
+      storage,
+      githubRepo: user.gh_repo ?? null,
+      githubAvailable: github !== null,
     };
 
     return new Response(JSON.stringify(responsePayload), {

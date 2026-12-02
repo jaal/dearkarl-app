@@ -13,6 +13,8 @@ vi.mock("../src/server", () => ({
   setBuildNotes: vi.fn(),
   getActiveSession: vi.fn(),
   getLoginUrl: vi.fn(),
+  // GitHub off: the sign-up screen stays as it was (decisions/0016).
+  getGitHubAvailable: vi.fn().mockResolvedValue(false),
   logout: vi.fn(),
   requestToken: vi.fn(),
   deleteAccount: vi.fn(),

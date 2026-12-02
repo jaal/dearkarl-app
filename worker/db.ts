@@ -12,6 +12,11 @@ export interface UserTableRow {
   created_at?: number | null;
   terms_accepted_at?: number | null;
   terms_version?: string | null;
+  /** decisions/0016: 'gdrive' (default) or 'github'. */
+  storage?: string | null;
+  gh_installation_id?: number | null;
+  gh_repo_id?: number | null;
+  gh_repo?: string | null;
 }
 
 class UsersDB {
@@ -143,6 +148,36 @@ class UsersDB {
         user.terms_accepted_at ?? null,
         user.terms_version ?? null,
       )
+      .run();
+  }
+
+  /**
+   * Point the account at a GitHub installation. `repo` is null while the
+   * installation covers several repos and the user has not picked one yet;
+   * `installationId` is null while the App is not installed yet.
+   */
+  async setGitHubStorage(
+    email: string,
+    installationId: number | null,
+    repo: { id: number; full_name: string } | null,
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users SET storage = 'github', gh_installation_id = ?, gh_repo_id = ?, gh_repo = ?
+         WHERE email = ?`,
+      )
+      .bind(installationId, repo?.id ?? null, repo?.full_name ?? null, email)
+      .run();
+  }
+
+  /** Back to Drive. The GitHub fields go with it: no record of a repo we no longer write to. */
+  async setDriveStorage(email: string): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users SET storage = 'gdrive', gh_installation_id = NULL, gh_repo_id = NULL, gh_repo = NULL
+         WHERE email = ?`,
+      )
+      .bind(email)
       .run();
   }
 

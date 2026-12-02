@@ -6,12 +6,14 @@ import {
   DRIVE_ACCESS_LOST,
   getActiveSession,
   getLoginUrl,
+  getGitHubAvailable,
   logout,
   requestToken,
   TERMS_NOT_ACCEPTED,
   DRIVE_SCOPE_MISSING,
 } from "./server";
 import Account from "./Account";
+import { gitHubStartUrl } from "../shared/api";
 import Address from "./Address";
 import Connect from "./Connect";
 import CheckForMail from "./CheckForMail";
@@ -53,6 +55,40 @@ const SIGNIN_FAILED_MESSAGE =
   "Google sign-in didn't go through. Please try again.";
 const DRIVE_MISSING_MESSAGE =
   "Google didn't give Karl access to your Drive folder. Try again and tick the Drive box on Google's screen.";
+
+/**
+ * What /api/github/callback came back with (worker/api/github.ts). A "_new"
+ * ending means an account was just made: it starts onboarding.
+ */
+const GITHUB_ERRORS: Record<string, string> = {
+  failed: "GitHub sign-in didn't go through. Please try again.",
+  cancelled: "GitHub sign-in was cancelled. Nothing was changed.",
+  terms: TERMS_MISSING_MESSAGE,
+  no_verified_email:
+    "GitHub has no verified primary email address for your account. Verify one in GitHub's email settings, then try again.",
+  email_mismatch:
+    "Your GitHub account's primary email isn't the one you're signed in with here, so GitHub wasn't connected.",
+};
+const GITHUB_NOTICES: Record<string, string> = {
+  connected: "GitHub connected. Karl now saves your mail to the repo below.",
+  pick_repo: "GitHub connected. Pick the repo Karl should save to.",
+  no_private_repo:
+    "GitHub connected, but the DearKarl app has no private repo yet. Karl won't write to a public one.",
+};
+
+/** Reads ?github=… once and removes it from the address bar. */
+function takeGitHubOutcome(): string | null {
+  try {
+    const url = new URL(window.location.href);
+    const v = url.searchParams.get("github");
+    if (v === null) return null;
+    url.searchParams.delete("github");
+    window.history.replaceState({}, "", url.pathname + url.search);
+    return v;
+  } catch {
+    return null;
+  }
+}
 
 type Stage = "address" | "connect" | "checkmail" | "account";
 
@@ -199,6 +235,10 @@ function App(props: {
   const [accountDeleted, setAccountDeleted] = useState(false);
   const [driveMissing, setDriveMissing] = useState(false);
   const [driveConnected, setDriveConnected] = useState(true);
+  const [storage, setStorage] = useState<"gdrive" | "github">("gdrive");
+  const [githubRepo, setGithubRepo] = useState<string | null>(null);
+  const [githubAvailable, setGithubAvailable] = useState(false);
+  const [githubNotice, setGithubNotice] = useState("");
 
   const goToAccount = () => {
     setStage("account");
@@ -223,6 +263,16 @@ function App(props: {
     }
     navigateTo(loginUrl.url);
     setBusy(false);
+  };
+
+  /** The sign-up screen's GitHub button: same gate, then off to GitHub. */
+  const signUpGitHub = () => {
+    if (!acceptedTerms) {
+      setNudge(true);
+      termsBox.current?.focus();
+      return;
+    }
+    navigateTo(gitHubStartUrl({ terms: true, notes: newsletter }));
   };
 
   /** The sign-up screen's button: remember both boxes, then go to Google. */
@@ -308,6 +358,18 @@ function App(props: {
   const init = async () => {
     if (takeFlag(SIGNIN_FAILED_KEY)) setError(SIGNIN_FAILED_MESSAGE);
     if (takeFlag(TERMS_MISSING_KEY)) setError(TERMS_MISSING_MESSAGE);
+    const gh = takeGitHubOutcome();
+    if (gh !== null) {
+      const base = gh.replace(/_new$/, "");
+      if (GITHUB_ERRORS[base]) setError(GITHUB_ERRORS[base]);
+      else if (gh.endsWith("_new")) {
+        setStage("address");
+        writeSession(STAGE_KEY, "address");
+      } else if (GITHUB_NOTICES[base]) {
+        setGithubNotice(GITHUB_NOTICES[base]);
+        goToAccount();
+      }
+    }
     // One-shot flags only ever switch a notice on: StrictMode runs this twice
     // in development, and the second run finds them already taken.
     if (takeFlag(ACCOUNT_DELETED_KEY)) setAccountDeleted(true);
@@ -332,12 +394,16 @@ function App(props: {
       setUserEmail(session.userEmail);
       setKarlEmail(session.karlEmail);
       setDriveConnected(session.driveConnected !== false);
+      setStorage(session.storage === "github" ? "github" : "gdrive");
+      setGithubRepo(session.githubRepo ?? null);
+      setGithubAvailable(session.githubAvailable === true);
       if (takeFlag(RECONNECTED_KEY) && session.driveConnected !== false)
         setReconnected(true);
     } else {
       setActiveSession(false);
       setUserEmail("");
       setKarlEmail("");
+      setGithubAvailable(await getGitHubAvailable());
     }
     setLoading(false);
   };
@@ -400,7 +466,7 @@ function App(props: {
               <Steps current={1} />
 
             <div className="card narrow">
-              <h1>Sign in with Google</h1>
+              <h1>{githubAvailable ? "Sign in with Google or GitHub" : "Sign in with Google"}</h1>
 
               <ul className="fence">
                 <li>
@@ -419,6 +485,17 @@ function App(props: {
                     Karl cannot see: <b>the rest of your Drive.</b>
                   </span>
                 </li>
+                {githubAvailable && (
+                  <li>
+                    <span className="ic yes">
+                      <CheckIcon />
+                    </span>
+                    <span>
+                      With GitHub instead: <b>one private repo you pick</b>, and
+                      none of your other repos.
+                    </span>
+                  </li>
+                )}
                 <li>
                   <span className="ic">
                     <LockIcon />
@@ -450,6 +527,18 @@ function App(props: {
                     <ContinueIcon />
                     Continue with Google
                   </button>
+                  {githubAvailable && (
+                    <button
+                      className={acceptedTerms ? "btn ghost" : "btn ghost is-off"}
+                      onClick={signUpGitHub}
+                      disabled={busy}
+                      aria-disabled={!acceptedTerms}
+                      aria-describedby={acceptedTerms ? undefined : "terms-tip"}
+                      style={{ marginLeft: 8 }}
+                    >
+                      Continue with GitHub
+                    </button>
+                  )}
                   {!acceptedTerms && (
                     <span
                       id="terms-tip"
@@ -526,12 +615,16 @@ function App(props: {
           <Address
             karlEmail={karlEmail}
             userEmail={userEmail}
+            storage={storage}
+            githubRepo={githubRepo}
             onNext={() => setStage("connect")}
           />
         ) : stage === "connect" ? (
           <Connect
             karlEmail={karlEmail}
             userEmail={userEmail}
+            storage={storage}
+            githubRepo={githubRepo}
             onNext={() => setStage("checkmail")}
           />
         ) : stage === "checkmail" ? (
@@ -542,6 +635,14 @@ function App(props: {
             userEmail={userEmail}
             reconnected={reconnected}
             driveConnected={driveConnected}
+            storage={storage}
+            githubRepo={githubRepo}
+            githubAvailable={githubAvailable}
+            onStorageChanged={() => {
+              setGithubNotice("");
+              init();
+            }}
+            notice={githubNotice}
             error={error}
             busy={busy}
             onLogout={logoutGoogle}

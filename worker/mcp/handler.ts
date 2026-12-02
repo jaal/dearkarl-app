@@ -35,7 +35,7 @@ export async function mcpHandler(
   }
 
   const client = new GoogleToken(env.GOOGLE_CLIENT_SECRET);
-  const server = createMcpServer({ user, client, db: env.DB, analytics });
+  const server = createMcpServer({ user, client, db: env.DB, env, analytics });
   const transport = new WebStandardStreamableHTTPServerTransport({
     // Stateless: one server + transport per request, no session ids.
     sessionIdGenerator: undefined,

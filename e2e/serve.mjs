@@ -2,6 +2,7 @@
 // local D1, and the Google/Elastic stub. Never touches the normal dev server
 // (5173) or its data. Run by Playwright's webServer (playwright.config.ts).
 import { spawn, execFileSync } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const PORT = 5180;
@@ -10,7 +11,15 @@ const STATE = ".wrangler/e2e-state";
 // Fake credentials only (from the tracked example), pointed at this port.
 writeFileSync(
   ".dev.vars.e2e",
-  readFileSync(".dev.vars.example", "utf8").replaceAll("localhost:5173", `localhost:${PORT}`),
+  readFileSync(".dev.vars.example", "utf8").replaceAll("localhost:5173", `localhost:${PORT}`) +
+    // A throwaway GitHub App key, made fresh per run (the stub never checks it).
+    `GITHUB_APP_PRIVATE_KEY="${generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" },
+    })
+      .privateKey.trim()
+      .replace(/\n/g, "\\n")}"\n`,
 );
 rmSync(STATE, { recursive: true, force: true });
 execFileSync(

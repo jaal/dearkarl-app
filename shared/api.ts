@@ -23,7 +23,22 @@ export const ApiPaths = {
   loginEmail: api("login/email"),
   loginVerify: api("login/verify"),
   buildNotes: api("build-notes"),
+  githubStart: api("github/start"),
+  githubCallback: api("github/callback"),
+  githubRepos: api("github/repos"),
+  githubRepo: api("github/repo"),
+  storageDrive: api("storage/drive"),
 } as const;
+
+/** `POST /api/github/repo`: save to this repo (decisions/0016). */
+export interface GitHubRepoChoice {
+  repoId: number;
+}
+
+/** `GET /api/github/repos`: the private repos the user can pick from. */
+export interface GitHubRepos {
+  repos: Array<{ id: number; full_name: string }>;
+}
 
 /** `GET /api/build-notes` answers, and `POST` takes, `{ subscribed }`. */
 export interface BuildNotesState {
@@ -111,6 +126,18 @@ export function isSessionRequest(url: URL) {
     looks the session cookie up, it never calls Google (unlike /api/active). */
 export interface SessionStatus {
   signedIn: boolean;
+  /** True when this deployment offers GitHub (decisions/0016). */
+  githubAvailable?: boolean;
+}
+
+/** Where `/api/github/start` sends the user, with what they ticked. */
+export function gitHubStartUrl(v: { terms?: boolean; notes?: boolean; connect?: boolean }): string {
+  const q = new URLSearchParams();
+  if (v.terms) q.set("terms", "1");
+  if (v.notes) q.set("notes", "1");
+  if (v.connect) q.set("connect", "1");
+  const s = q.toString();
+  return s ? `${ApiPaths.githubStart}?${s}` : ApiPaths.githubStart;
 }
 
 export function isSessionStatus(value: unknown): value is SessionStatus {
@@ -254,8 +281,14 @@ export function isResponsePayloadActive(
 export interface ActiveSession {
   userEmail: string;
   karlEmail: string;
-  /** False when Karl can no longer save to their Drive. Absent = true. */
+  /** False when Karl can no longer save to their storage. Absent = true. */
   driveConnected?: boolean;
+  /** Where mail is saved (decisions/0016). Absent = Google Drive. */
+  storage?: "gdrive" | "github";
+  /** `owner/name` of the repo, or null while none is picked. */
+  githubRepo?: string | null;
+  /** True when this deployment has the GitHub App configured. */
+  githubAvailable?: boolean;
 }
 
 export function isActiveSession(value: unknown): value is ActiveSession {

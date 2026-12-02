@@ -1,7 +1,6 @@
 import { formatAddress } from "../../shared/address";
 import PostalMime from "postal-mime";
 import UsersDB, { claimUnknownSenderNotice } from "../db";
-import GoogleDrive, { DriveAuthError } from "../google/drive";
 import sendEmail, {
   ElasticEmailCredentials,
   sendDiagnosticEmail,
@@ -9,6 +8,7 @@ import sendEmail, {
 import {
   EmailContent,
   couldNotSaveEmail,
+  repoPublicEmail,
   diagAuthRejectedSubject,
   diagNoVerdictSubject,
   savedConfirmation,
@@ -17,16 +17,10 @@ import {
   wrongAddressEmail,
 } from "./messages";
 import GoogleToken from "../google/token";
-import { getValidToken } from "./utils";
+import { StoreRefusedError, isStoreAuthError, openStore, providerOf } from "../storage";
 import { htmlToMarkdown } from "../../shared/html-to-md";
 import { cloudflareVerdict, explicitlyFailed, provenSenders } from "./senderCheck";
 import { Analytics, noAnalytics, sizeBucket } from "../analytics";
-
-/** Google Drive rejects these in names; also cap the length. */
-function safeFileName(name: string): string {
-  const cleaned = name.replace(/[/\\\r\n\t]+/g, "-").trim();
-  return (cleaned || "message").slice(0, 120);
-}
 
 export async function emailHandler(
   env: Env,
@@ -91,54 +85,40 @@ export async function emailHandler(
     return;
   }
 
-  const secret = env.GOOGLE_CLIENT_SECRET;
-  const client = new GoogleToken(secret);
-
-  const accessToken = await getValidToken(user, client, db);
-  if (accessToken === null) {
-    analytics.account(user.email, "mail_received", {
-      outcome: "failed",
-      size_bucket,
-      error_class: "google_auth",
-    });
-    await send(user.email, signInAgainEmail());
+  const dest = providerOf(user);
+  const store = await openStore(user, {
+    env,
+    google: new GoogleToken(env.GOOGLE_CLIENT_SECRET),
+    db,
+  });
+  if (store === null) {
+    await send(user.email, signInAgainEmail(dest));
     return;
   }
 
-  const drive = new GoogleDrive(accessToken);
-  const filename = safeFileName(
-    email.subject ?? `${crypto.randomUUID().split("-")[0]}.md`,
-  );
-
-  // An empty folder before this push means this is the first save. No field
-  // records it: emptying the folder by hand just earns the mail again.
+  // An empty destination before this save means this is the first one. No
+  // field records it: emptying the folder by hand just earns the mail again.
   let first = false;
   try {
-    const rootFolder = await drive.getRootFolderId();
-    first = !(await drive.hasFiles(rootFolder).catch(() => true));
-    await drive.pushFile(
-      rootFolder,
-      filename,
-      email.html ? htmlToMarkdown(email.html) : (email.text ?? "NONE"),
-    );
-  } catch (e: any) {
+    first = !(await store.hasFiles().catch(() => true));
+    await store.save({
+      subject: email.subject,
+      markdown: email.html ? htmlToMarkdown(email.html) : (email.text ?? "NONE"),
+      receivedAt: new Date(),
+    });
+  } catch (e: unknown) {
     // Only an actual authorization failure should tell the user to log in
     // again — otherwise the advice is wrong and sends them in a loop.
-    const isAuthProblem = e instanceof DriveAuthError;
-    analytics.account(user.email, "mail_received", {
-      outcome: "failed",
-      size_bucket,
-      error_class: isAuthProblem ? "drive_auth" : "drive_error",
-    });
     await send(
       user.email,
-      isAuthProblem
-        ? signInAgainEmail()
-        : couldNotSaveEmail(),
+      e instanceof StoreRefusedError
+        ? repoPublicEmail()
+        : isStoreAuthError(e)
+          ? signInAgainEmail(dest)
+          : couldNotSaveEmail(dest),
     );
     return;
   }
-  analytics.account(user.email, "mail_received", { outcome: "saved", size_bucket });
   // Outside the try: the file is already in Drive, so a failed confirmation
   // must not turn into "I couldn't save your email".
   // Loaded lazily: the OAuth library imports cloudflare:workers, which the
@@ -148,7 +128,7 @@ export async function emailHandler(
         .then((m) => m.hasClaudeConnection(env, user.email))
         .catch(() => false)
     : false;
-  await send(user.email, savedConfirmation({ first, claudeConnected }));
+  await send(user.email, savedConfirmation({ first, claudeConnected, dest }));
 }
 
 export default emailHandler;
