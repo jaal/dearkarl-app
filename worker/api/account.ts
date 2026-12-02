@@ -2,6 +2,7 @@ import type { SessionStatus } from "../../shared/api";
 import UsersDB from "../db";
 import ErrorResponse, { ApiErrors } from "./errors";
 import { getSid } from "./utils";
+import { type GitHubAppConfig, deleteInstallation } from "../github/app";
 
 interface TokenRevoker {
   revokeGoogleToken(token: string): Promise<void>;
@@ -17,6 +18,7 @@ export async function deleteAccountHandler(
   request: Request,
   db: Env["DB"],
   google: TokenRevoker,
+  github: GitHubAppConfig | null = null,
 ): Promise<Response> {
   if (request.method !== "POST")
     return new ErrorResponse(ApiErrors.InvalidRequest);
@@ -34,6 +36,15 @@ export async function deleteAccountHandler(
       await google.revokeGoogleToken(user.refresh_token);
     } catch {
       // Already revoked or expired; nothing left to revoke.
+    }
+  }
+
+  // decisions/0016: the GitHub side of revoking. The repo stays the user's.
+  if (github && user.gh_installation_id) {
+    try {
+      await deleteInstallation(github, user.gh_installation_id);
+    } catch {
+      // Already removed on GitHub; nothing left to revoke.
     }
   }
 
@@ -55,10 +66,13 @@ export async function deleteAccountHandler(
 export async function sessionHandler(
   request: Request,
   db: Env["DB"],
+  githubAvailable = false,
 ): Promise<Response> {
   const sid = getSid(request);
   const user = sid ? await new UsersDB(db).getUserBySid(sid) : null;
-  const body: SessionStatus = { signedIn: user !== null };
+  const body: SessionStatus = githubAvailable
+    ? { signedIn: user !== null, githubAvailable }
+    : { signedIn: user !== null };
   return new Response(JSON.stringify(body), {
     status: 200,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },

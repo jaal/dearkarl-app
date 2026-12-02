@@ -33,7 +33,7 @@ function stillActive(token: string, tokens: ApiTokenSummary[]): boolean {
  * connector URL for Claude's apps, and the Personal Access Tokens behind the
  * line. One section, because the line is just a token wrapped in a command.
  */
-export function ApiTokens(): React.JSX.Element {
+export function ApiTokens(props: { storage?: "gdrive" | "github" } = {}): React.JSX.Element {
   const [tokens, setTokens] = useState<ApiTokenSummary[]>([]);
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState<number | null>(null);
@@ -82,8 +82,17 @@ export function ApiTokens(): React.JSX.Element {
     <section aria-labelledby="connect-claude">
       <h2 id="connect-claude">Connect Claude</h2>
       <p>
-        Claude reads the files in your <code>dearkarl</code> Drive folder
-        through MCP — read-only, nothing else in your Drive.
+        {props.storage === "github" ? (
+          <>
+            Claude reads the files in the <code>inbox</code> folder of your
+            GitHub repo through MCP — read-only, nothing else in the repo.
+          </>
+        ) : (
+          <>
+            Claude reads the files in your <code>dearkarl</code> Drive folder
+            through MCP — read-only, nothing else in your Drive.
+          </>
+        )}
       </p>
 
       {error && (

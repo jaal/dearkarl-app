@@ -28,7 +28,7 @@ MCP client                        Worker                          Google Drive
    |<--------------------------------|                                  |
    |                                 |                                  |
    | tools/call {name, arguments}    |                                  |
-   |-------------------------------->|  resolve token → fresh GoogleToken/GoogleDrive for THIS user only
+   |-------------------------------->|  resolve token → this user's Store (Drive or GitHub, worker/storage) only
    |                                 |--------------------------------->| GET /drive/v3/files…q=name='dearkarl'
    |                                 |<---------------------------------| folder id
    |                                 |--------------------------------->| list files / read contents

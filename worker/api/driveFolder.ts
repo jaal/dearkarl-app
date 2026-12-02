@@ -10,6 +10,10 @@ export function folderUrl(folderId: string): string {
   return `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`;
 }
 
+export function repoInboxUrl(repo: string): string {
+  return `https://github.com/${repo.split("/").map(encodeURIComponent).join("/")}/tree/HEAD/inbox`;
+}
+
 function redirect(to: string): Response {
   return new Response(null, {
     status: 302,
@@ -38,6 +42,9 @@ export async function driveFolderHandler(
     const usersDb = new UsersDB(db);
     const user = await usersDb.getUserBySid(sid);
     if (!user) return redirect(DRIVE_HOME);
+    // decisions/0016: a GitHub account's "folder" is inbox/ in its repo.
+    if (user.storage === "github")
+      return redirect(user.gh_repo ? repoInboxUrl(user.gh_repo) : "https://github.com/");
     const accessToken = await getValidToken(user, new GoogleToken(secret), usersDb);
     if (!accessToken) return redirect(DRIVE_HOME);
     const folderId = await new GoogleDrive(accessToken).getRootFolderId();

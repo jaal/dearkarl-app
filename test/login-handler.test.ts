@@ -157,6 +157,9 @@ describe("/api/active", () => {
       userEmail: "user@example.com",
       karlEmail: "karl-login",
       driveConnected: true,
+      storage: "gdrive",
+      githubRepo: null,
+      githubAvailable: false,
     });
   });
 });

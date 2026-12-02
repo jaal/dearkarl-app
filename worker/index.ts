@@ -13,6 +13,9 @@ import { emailLoginHandler, isEmailLoginPath } from "./api/emailLogin";
 import { driveFolderHandler } from "./api/driveFolder";
 import { notifyNewAccount } from "./api/welcome";
 import { Analytics } from "./analytics";
+import { gitHubHandler, isGitHubPath } from "./api/github";
+import { readGitHubApp } from "./github/app";
+import GoogleToken from "./google/token";
 
 // /k/* is the first-party path to PostHog's EU cloud (src/analytics.ts):
 // /k/static/* to the assets host (lazily loaded parts of posthog-js),
@@ -69,6 +72,16 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
     if (isEmailLoginPath(url)) {
       return await emailLoginHandler(request, env, undefined, analytics);
     }
+    const github = readGitHubApp(env);
+    if (isGitHubPath(url)) {
+      return await gitHubHandler(request, {
+        cfg: github,
+        db: env.DB,
+        google: new GoogleToken(secret),
+        onNewAccount: (account) => ctx.waitUntil(notifyNewAccount(env, account)),
+        analytics,
+      });
+    }
     if (url.pathname === ApiPaths.driveFolder) {
       return await driveFolderHandler(request, secret, env.DB);
     }
@@ -76,7 +89,7 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
       // Whoever deletes their account also cuts off every Claude connector.
       const sid = getSid(request);
       const user = sid ? await new UsersDB(env.DB).getUserBySid(sid) : null;
-      const res = await loginHandler(request, secret, env.DB);
+      const res = await loginHandler(request, secret, env.DB, undefined, undefined, github);
       if (res.ok && user) {
         ctx.waitUntil(revokeAllGrants(env, user.email).catch(() => {}));
         // Counted with no identifier, then everything keyed to the account
@@ -94,6 +107,7 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
       env.DB,
       (account) => ctx.waitUntil(notifyNewAccount(env, account)),
       analytics,
+      github,
     );
   } catch (error) {
     // Name and message only: a request body or address must never reach the logs.
