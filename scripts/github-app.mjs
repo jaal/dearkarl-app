@@ -31,7 +31,7 @@ const manifest = {
   callback_urls: ["https://dearkarl.com/api/github/callback"],
   request_oauth_on_install: true,
   public: true,
-  default_permissions: { contents: "write", metadata: "read", email_addresses: "read" },
+  default_permissions: { contents: "write", metadata: "read", emails: "read" },
   default_events: [],
 };
 
