@@ -12,7 +12,7 @@ import { handleStub, installStubForEmail } from "./dev/stub";
 import { emailLoginHandler, isEmailLoginPath } from "./api/emailLogin";
 import { driveFolderHandler } from "./api/driveFolder";
 import { notifyNewAccount } from "./api/welcome";
-import { Analytics } from "./analytics";
+import { workerAnalytics } from "./analytics";
 import { gitHubHandler, isGitHubPath } from "./api/github";
 import { readGitHubApp } from "./github/app";
 import GoogleToken from "./google/token";
@@ -60,7 +60,7 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
   const stubbed = await handleStub(request, env);
   if (stubbed) return stubbed;
 
-  const analytics = new Analytics(env, (p) => ctx.waitUntil(p));
+  const analytics = workerAnalytics(env, (p) => ctx.waitUntil(p));
   const secret = env.GOOGLE_CLIENT_SECRET;
   if (!secret)
     return new Response(JSON.stringify({ error: "Missing secret" }), {
@@ -140,7 +140,7 @@ export default {
 
     // waitUntil() returns immediately, so a try/catch around it would never
     // see a rejection — the handler has to catch on the promise itself.
-    const analytics = new Analytics(env, (p) => ctx.waitUntil(p));
+    const analytics = workerAnalytics(env, (p) => ctx.waitUntil(p));
     ctx.waitUntil(
       emailHandler(env, message, creds, analytics).catch((error) => {
         analytics.anonymous("server_error", { error_class: "unknown", route: "email" });

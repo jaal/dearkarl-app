@@ -318,6 +318,37 @@ test.describe("5. Tokens and leaving", () => {
     expect((await mcp(request, token, "tools/list")).status).toBe(401);
   });
 
+  test("objects to the service statistics, and the choice sticks", async ({ page }) => {
+    await signUp(page);
+    const box = page.getByRole("checkbox", { name: /Don't send service statistics/ });
+    // Off by default; enabled once the setting has loaded.
+    await expect(box).toBeEnabled();
+    await expect(box).not.toBeChecked();
+    await expect(page.getByRole("link", { name: /privacy notice §9/ })).toHaveAttribute(
+      "href",
+      "/privacy#en-9",
+    );
+
+    // The box follows the server's answer, so it ticks once the save is done.
+    await box.click();
+    await expect(box).toBeChecked();
+    await page.goto("/app");
+    await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+    await expect(box).toBeEnabled();
+    await expect(box).toBeChecked();
+
+    // Unticking lets the events flow again.
+    await box.click();
+    await expect(box).not.toBeChecked();
+    await page.goto("/app");
+    await expect(box).toBeEnabled();
+    await expect(box).not.toBeChecked();
+
+    // The link lands on §9 of the notice.
+    await page.goto("/privacy#en-9");
+    await expect(page.locator("#en-9")).toHaveText(/^9\. The hosted service/);
+  });
+
   test("deleting the account frees the address and keeps the Drive files", async ({ page, request }) => {
     const { email, address, token } = await signUp(page);
     await sendToKarl(request, { from: email, to: address, body: "keep me" });
