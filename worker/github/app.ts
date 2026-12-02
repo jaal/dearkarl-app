@@ -1,5 +1,6 @@
 /**
- * The DearKarl GitHub App (decisions/0016), owned by Technologie-21.
+ * The DearKarl GitHub App (decisions/0016). Created with
+ * `node scripts/github-app.mjs create`; owned by jaal for now.
  *
  * Two kinds of credential, and only one is ever stored:
  *  - the App's private key (a Worker secret) signs a short JWT, which buys an
