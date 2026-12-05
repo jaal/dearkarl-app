@@ -62,7 +62,9 @@ export default function BlogIndex(): React.JSX.Element {
         </ol>
       )}
       <p className="small">
-        <a href="/blog/rss.xml">RSS feed</a>
+        <a className="rss" href="/blog/rss.xml">
+          RSS feed
+        </a>
       </p>
     </Base>
   );
