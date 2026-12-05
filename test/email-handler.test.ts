@@ -6,6 +6,8 @@ import {
   provenSenders,
   type MailHeader,
 } from "../worker/api/senderCheck";
+import { mailErrorClass } from "../worker/api/email";
+import { ERROR_CLASSES } from "../worker/analytics";
 
 const ar = (value: string): MailHeader => ({ key: "Authentication-Results", value });
 const CF_GMAIL =
@@ -96,5 +98,22 @@ describe("canonicalAddress", () => {
   it("folds Gmail plus tags, not other domains", () => {
     expect(canonicalAddress("Ann+caf_=x@Gmail.com")).toBe("ann@gmail.com");
     expect(canonicalAddress("ann+tag@example.com")).toBe("ann+tag@example.com");
+  });
+});
+
+describe("mailErrorClass", () => {
+  it("names Google failures from the closed list", () => {
+    expect(mailErrorClass("gdrive", "no_token")).toBe("google_auth");
+    expect(mailErrorClass("gdrive", "auth")).toBe("drive_auth");
+    expect(mailErrorClass("gdrive", "other")).toBe("drive_error");
+  });
+  it("calls every GitHub failure unknown until 0014 adds a class", () => {
+    for (const f of ["no_token", "auth", "other"] as const)
+      expect(mailErrorClass("github", f)).toBe("unknown");
+  });
+  it("only returns classes from ERROR_CLASSES", () => {
+    for (const d of ["gdrive", "github"] as const)
+      for (const f of ["no_token", "auth", "other"] as const)
+        expect(ERROR_CLASSES).toContain(mailErrorClass(d, f));
   });
 });
