@@ -20,7 +20,8 @@ import GoogleToken from "../google/token";
 import { StoreRefusedError, isStoreAuthError, openStore, providerOf } from "../storage";
 import { htmlToMarkdown } from "../../shared/html-to-md";
 import { cloudflareVerdict, explicitlyFailed, provenSenders } from "./senderCheck";
-import { Analytics, noAnalytics, sizeBucket } from "../analytics";
+import { Analytics, ErrorClass, noAnalytics, sizeBucket } from "../analytics";
+import type { StorageProvider } from "../storage";
 
 export async function emailHandler(
   env: Env,
@@ -92,6 +93,11 @@ export async function emailHandler(
     db,
   });
   if (store === null) {
+    analytics.account(user.email, "mail_received", {
+      outcome: "failed",
+      size_bucket,
+      error_class: mailErrorClass(dest, "no_token"),
+    });
     await send(user.email, signInAgainEmail(dest));
     return;
   }
@@ -107,6 +113,11 @@ export async function emailHandler(
       receivedAt: new Date(),
     });
   } catch (e: unknown) {
+    analytics.account(user.email, "mail_received", {
+      outcome: "failed",
+      size_bucket,
+      error_class: mailErrorClass(dest, isStoreAuthError(e) ? "auth" : "other"),
+    });
     // Only an actual authorization failure should tell the user to log in
     // again — otherwise the advice is wrong and sends them in a loop.
     await send(
@@ -119,6 +130,7 @@ export async function emailHandler(
     );
     return;
   }
+  analytics.account(user.email, "mail_received", { outcome: "saved", size_bucket });
   // Outside the try: the file is already in Drive, so a failed confirmation
   // must not turn into "I couldn't save your email".
   // Loaded lazily: the OAuth library imports cloudflare:workers, which the
@@ -129,6 +141,20 @@ export async function emailHandler(
         .catch(() => false)
     : false;
   await send(user.email, savedConfirmation({ first, claudeConnected, dest }));
+}
+
+/**
+ * error_class for a failed save. ERROR_CLASSES is closed (decisions/0014) and
+ * names Google failures only, so a GitHub failure is "unknown" until 0014 adds
+ * a class for it. Never derived from the error's message.
+ */
+export function mailErrorClass(
+  dest: StorageProvider,
+  failure: "no_token" | "auth" | "other",
+): ErrorClass {
+  if (dest !== "gdrive") return "unknown";
+  if (failure === "no_token") return "google_auth";
+  return failure === "auth" ? "drive_auth" : "drive_error";
 }
 
 export default emailHandler;
