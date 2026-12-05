@@ -520,6 +520,7 @@ function App(props: {
                 <span className="cta-wrap">
                   <button
                     className={acceptedTerms ? "btn" : "btn is-off"}
+                    data-attr="signup-google"
                     onClick={signUpGoogle}
                     disabled={busy}
                     aria-disabled={!acceptedTerms}
@@ -531,6 +532,7 @@ function App(props: {
                   {githubAvailable && (
                     <button
                       className={acceptedTerms ? "btn" : "btn is-off"}
+                      data-attr="signup-github"
                       onClick={signUpGitHub}
                       disabled={busy}
                       aria-disabled={!acceptedTerms}
@@ -609,7 +611,7 @@ function App(props: {
               </p>
             </div>
             <p className="switch-auth">
-              Already have an account? <a href="/login">Log in</a>
+              Already have an account? <a href="/login" data-attr="signup-to-login">Log in</a>
             </p>
             </>
           )
