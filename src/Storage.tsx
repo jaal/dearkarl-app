@@ -80,7 +80,7 @@ export function Storage(props: {
                 mail).
               </p>
               <div className="btn-row" style={{ marginTop: 12 }}>
-                <a className="btn" href={gitHubStartUrl({ connect: true })}>
+                <a className="btn" data-attr="storage-github-choose-repo" href={gitHubStartUrl({ connect: true })}>
                   Choose a repo on GitHub
                 </a>
               </div>
@@ -108,7 +108,7 @@ export function Storage(props: {
                 ))}
               </select>
               <div className="btn-row" style={{ marginTop: 12 }}>
-                <button className="btn btn-sm" type="submit" disabled={busy || picked === ""}>
+                <button className="btn btn-sm" type="submit" data-attr="storage-github-save-repo" disabled={busy || picked === ""}>
                   {busy ? "Saving…" : "Save to this repo"}
                 </button>
               </div>
@@ -133,7 +133,7 @@ export function Storage(props: {
               your GitHub. Files already in Drive stay there.
             </span>
           </span>
-          <a className="btn ghost" href={gitHubStartUrl({ connect: true })}>
+          <a className="btn ghost" data-attr="storage-github-connect" href={gitHubStartUrl({ connect: true })}>
             Connect GitHub
           </a>
         </div>
@@ -148,7 +148,7 @@ export function Storage(props: {
               the repo stay there.
             </span>
           </span>
-          <button className="btn ghost" onClick={toDrive} disabled={busy}>
+          <button className="btn ghost" data-attr="storage-use-drive" onClick={toDrive} disabled={busy}>
             Use Google Drive
           </button>
         </div>
