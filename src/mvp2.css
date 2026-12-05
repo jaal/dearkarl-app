@@ -304,6 +304,7 @@ p:last-child { margin-bottom: 0; }
   color: var(--muted); text-transform: uppercase; letter-spacing: .12em;
 }
 .rowitem .v { font-weight: 500; }
+.rowitem .v > a { display: inline-block; min-height: 24px; } /* WCAG 2.2 target size */
 .rowitem .v.mono-inline { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92rem; font-weight: 500; }
 .danger-zone { border: 1px solid var(--line); border-radius: 0; padding: 0 20px; margin-top: 40px; background: transparent; }
 .danger-zone .rowitem:last-child { border-bottom: 0; }
@@ -361,6 +362,7 @@ select { appearance: none;
 .linkbtn {
   background: none; border: 0; padding: 0; font: inherit; color: var(--ink);
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+  min-height: 24px; /* WCAG 2.2 target size */
 }
 .linkbtn:disabled { color: var(--muted); cursor: default; }
 .visually-hidden {

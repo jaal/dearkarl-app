@@ -314,6 +314,8 @@
 .dk .crumbs { font-family: var(--head); font-size: .8rem; letter-spacing: .08em; text-transform: lowercase; color: var(--muted); margin: -14px 0 22px; }
 .dk .crumbs a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
 .dk .crumbs a:hover { color: var(--ink); border-color: var(--ink); }
+/* WCAG 2.2 target size: breadcrumb and language links are at least 24px tall */
+.dk .crumbs a, .dk .doc .langs a { display: inline-block; min-height: 24px; }
 .dk .meta { font-size: .85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .dk .meta a { color: var(--muted); }
 .dk .postlist { list-style: none; margin: 30px 0; padding: 0; border-top: 1px solid var(--line); max-width: 42rem; }
@@ -343,6 +345,9 @@
 }
 .dk .sitefoot nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .dk .sitefoot a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
+/* WCAG 2.2 target size: footer links and the cookie button are at least 24px tall */
+.dk .sitefoot a, .dk .sitefoot .linkish { display: inline-block; min-height: 24px; }
+.dk a.rss { display: inline-block; padding: 4px 0; }
 .dk .sitefoot a:hover { color: var(--ink); border-color: var(--ink); }
 .dk .sitefoot .who { max-width: 34rem; margin: 0; }
 .dk .sitefoot .who b { color: var(--ink); font-weight: 600; }
