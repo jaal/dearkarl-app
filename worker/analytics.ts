@@ -10,7 +10,13 @@
  * normalised email). Without that secret (local runs, tests, self-hosting)
  * nothing is sent at all. Capture never blocks the request and never throws:
  * a failed send is dropped.
+ *
+ * An account can object (GDPR art. 21) with the switch on the account page.
+ * Then no event about that account is sent: `account()` asks `isObjected`
+ * first, and drops the event if the answer is yes or the lookup fails.
+ * Anonymous events name nobody and are not affected.
  */
+import UsersDB from "./db";
 
 const CAPTURE_URL = "https://eu.i.posthog.com/i/v0/e/";
 /** The public project key the site already uses (src/analytics.ts). */
@@ -101,14 +107,21 @@ export async function hashEmail(key: string, email: string): Promise<string> {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Has this account objected to the service events? */
+export type ObjectionCheck = (email: string) => Promise<boolean>;
+
 export class Analytics {
   private readonly env: AnalyticsEnv;
+  /** One lookup per address per request, however many events it sends. */
+  private readonly objected = new Map<string, Promise<boolean>>();
 
   constructor(
     /** The worker's env: the three optional fields above are read from it. */
     env: object,
     private readonly waitUntil: (p: Promise<unknown>) => void,
     private readonly fetcher: typeof fetch = (...a) => fetch(...a),
+    /** Without one (tests, code with no database) nobody has objected. */
+    private readonly isObjected: ObjectionCheck = async () => false,
   ) {
     this.env = env as AnalyticsEnv;
   }
@@ -121,10 +134,24 @@ export class Analytics {
   account<E extends keyof AccountEvents>(email: string, event: E, props: AccountEvents[E]): void {
     if (!this.enabled) return;
     this.waitUntil(
-      hashEmail(this.env.ANALYTICS_HASH_KEY!, email)
-        .then((id) => this.send(id, event, props))
+      this.hasObjected(email)
+        .then(async (objected) => {
+          if (objected) return;
+          await this.send(await hashEmail(this.env.ANALYTICS_HASH_KEY!, email), event, props);
+        })
+        // A failed lookup rejects too: the event is dropped, never sent anyway.
         .catch(() => {}),
     );
+  }
+
+  private hasObjected(email: string): Promise<boolean> {
+    const key = normaliseEmail(email);
+    let answer = this.objected.get(key);
+    if (!answer) {
+      answer = this.isObjected(email);
+      this.objected.set(key, answer);
+    }
+    return answer;
   }
 
   /** An event that names nobody. */
@@ -184,6 +211,12 @@ export class Analytics {
       }),
     });
   }
+}
+
+/** The worker's analytics: an objection is read from the account in D1. */
+export function workerAnalytics(env: Env, waitUntil: (p: Promise<unknown>) => void): Analytics {
+  const users = new UsersDB(env.DB);
+  return new Analytics(env, waitUntil, undefined, (email) => users.isAnalyticsObjected(email));
 }
 
 /** For code paths and tests with no request context: sends nothing. */

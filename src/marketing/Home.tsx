@@ -63,8 +63,10 @@ const FAQ = [
         <p>If you have an account, our server also tells PostHog the steps of the service:
         account created, Drive and Claude connected, each mail saved or not, Claude reading the
         folder. Those events carry a pseudonymous ID made from your email address, never what a
-        mail says or who sent it, and are never joined to the page analytics. Deleting your
-        account deletes them. See §9 of the <a href="/privacy">privacy notice</a>.</p>`,
+        mail says or who sent it, and are never joined to the page analytics. To stop them,
+        tick <em>Don't send service statistics</em> on your account page: we send no more and
+        ask PostHog to delete what was sent. Deleting your account deletes them too. See §9 of
+        the <a href="/privacy#en-9">privacy notice</a>.</p>`,
   },
   {
     q: "Is the code public?",

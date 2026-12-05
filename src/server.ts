@@ -8,6 +8,7 @@ import {
   type ResponsePayloadProfile,
   isActiveSession,
   isBuildNotesState,
+  isAnalyticsObjectionState,
   isApiTokenCreated,
   isApiTokensList,
   isLoginUrl,
@@ -179,6 +180,31 @@ export const setBuildNotes = async (subscribed: boolean): Promise<boolean | null
     });
     const body = await response.json();
     return response.ok && isBuildNotesState(body) ? body.subscribed : null;
+  } catch {
+    return null;
+  }
+};
+
+/** The service-events objection (GDPR art. 21); null when it can't be read. */
+export const getAnalyticsObjection = async (): Promise<boolean | null> => {
+  try {
+    const response = await fetch(ApiPaths.analyticsObjection);
+    const body = await response.json();
+    return response.ok && isAnalyticsObjectionState(body) ? body.objected : null;
+  } catch {
+    return null;
+  }
+};
+
+export const setAnalyticsObjection = async (objected: boolean): Promise<boolean | null> => {
+  try {
+    const response = await fetch(ApiPaths.analyticsObjection, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ objected }),
+    });
+    const body = await response.json();
+    return response.ok && isAnalyticsObjectionState(body) ? body.objected : null;
   } catch {
     return null;
   }

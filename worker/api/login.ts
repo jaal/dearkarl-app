@@ -18,9 +18,11 @@ import {
   isTokensRevokeRequest,
   isAddressRequest,
   isBuildNotesRequest,
+  isAnalyticsObjectionRequest,
 } from "../../shared/api";
 import UsersDB, { BuildNotesDB, UserTableRow } from "../db";
 import { buildNotesHandler } from "./buildNotes";
+import { analyticsObjectionHandler } from "./analyticsObjection";
 import { TERMS_VERSION } from "../../shared/legal";
 import { getPayload, getSid, getValidToken, getUniqueLogin } from "./utils";
 import ErrorResponse, { ApiErrors } from "./errors";
@@ -83,6 +85,9 @@ export async function loginHandler(
   }
   if (isBuildNotesRequest(url)) {
     return buildNotesHandler(request, db);
+  }
+  if (isAnalyticsObjectionRequest(url)) {
+    return analyticsObjectionHandler(request, db, analytics);
   }
   if (isSessionRequest(url)) {
     return sessionHandler(request, db, github !== null);

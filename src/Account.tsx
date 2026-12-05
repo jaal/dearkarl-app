@@ -3,6 +3,7 @@ import style from "./App.module.css";
 import { formatKarlAddress } from "./karlAddress";
 import { ApiTokens } from "./ApiTokens";
 import { BuildNotes } from "./BuildNotes";
+import { ServiceStatistics } from "./ServiceStatistics";
 import { CopyButton } from "./CopyButton";
 import { changeAddressName } from "./server";
 import { KARL_ADDRESS_DOMAIN } from "./karlAddress";
@@ -225,6 +226,8 @@ function Account(props: {
       </div>
 
       <BuildNotes />
+
+      <ServiceStatistics />
 
       <ApiTokens storage={props.storage} />
 

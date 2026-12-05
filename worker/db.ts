@@ -17,6 +17,8 @@ export interface UserTableRow {
   gh_installation_id?: number | null;
   gh_repo_id?: number | null;
   gh_repo?: string | null;
+  /** GDPR art. 21 objection to the service events; NULL = none. */
+  analytics_objected_at?: number | null;
 }
 
 class UsersDB {
@@ -111,6 +113,33 @@ class UsersDB {
       .prepare(`UPDATE users SET login = ? WHERE email = ?`)
       .bind(login, email)
       .run();
+  }
+
+  /**
+   * True when this account has objected to the service events (GDPR art. 21,
+   * migration 0008). An address with no account has not objected.
+   */
+  async isAnalyticsObjected(email: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        `SELECT 1 AS found FROM users
+         WHERE email = ? COLLATE NOCASE AND analytics_objected_at IS NOT NULL`,
+      )
+      .bind(email)
+      .first();
+    return row !== null;
+  }
+
+  /** Records or clears the objection. Keeps the first time if already set. */
+  async setAnalyticsObjected(email: string, objected: boolean, now: number): Promise<void> {
+    const stmt = objected
+      ? this.db
+          .prepare(
+            `UPDATE users SET analytics_objected_at = COALESCE(analytics_objected_at, ?) WHERE email = ?`,
+          )
+          .bind(now, email)
+      : this.db.prepare(`UPDATE users SET analytics_objected_at = NULL WHERE email = ?`).bind(email);
+    await stmt.run();
   }
 
   async getUserBySid(sid: string): Promise<UserTableRow | null> {
