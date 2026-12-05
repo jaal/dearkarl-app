@@ -6,7 +6,7 @@ import { FIRST_SAVED, mailTo, mcpTool, sendToKarl, signUp } from "./helpers";
 // connector: discover the OAuth server, register, send you to /authorize,
 // trade the code for a token, then call MCP with it.
 
-const ORIGIN = "http://localhost:5180";
+const ORIGIN = `http://localhost:${process.env.E2E_PORT || 5180}`;
 const RESOURCE = `${ORIGIN}/mcp`;
 // A test client's callback: never contacted (we read the redirect off the
 // 302), and .example never resolves.

@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// E2E_PORT=5181 pnpm test:e2e runs a second suite beside one already on 5180
+// (e2e/serve.mjs reads the same variable).
+const ORIGIN = `http://localhost:${process.env.E2E_PORT || 5180}`;
+
 // User journeys in a real browser against the local app with the Google and
 // Elastic stub (worker/dev/stub.ts). `pnpm test:e2e`; report: `pnpm exec
 // playwright show-report`. Uses the installed Google Chrome, no download.
@@ -11,14 +15,14 @@ export default defineConfig({
   workers: 3,
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   use: {
-    baseURL: "http://localhost:5180",
+    baseURL: ORIGIN,
     // Every journey starts as a visitor who already said "No" to analytics,
     // so the consent dialog stays out of the way; e2e/consent.spec.ts
     // clears this to test the dialog itself.
     storageState: {
       cookies: [],
       origins: [
-        { origin: "http://localhost:5180", localStorage: [{ name: "dk_consent", value: "no" }] },
+        { origin: ORIGIN, localStorage: [{ name: "dk_consent", value: "no" }] },
       ],
     },
     channel: "chrome",
@@ -34,7 +38,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "node e2e/serve.mjs",
-    url: "http://localhost:5180/",
+    url: `${ORIGIN}/`,
     reuseExistingServer: false,
     timeout: 120_000,
   },
