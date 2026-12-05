@@ -361,6 +361,18 @@ describe("/api/github/callback", () => {
     expect((await new UsersDB(db).getUser("ann@example.com"))?.storage).toBe("gdrive");
   });
 
+  it("sign-up with GitHub on an existing Google account says so, and keeps Drive", async () => {
+    const db = sqliteD1(MIGRATIONS);
+    await new UsersDB(db).addUser({ email: "ann@example.com", login: "claude-ann-abc123" });
+    gitHub({});
+    const res = await gitHubHandler(
+      callbackReq({ code: "c", state: NONCE }, `gh_state=${NONCE}.1000`),
+      { cfg, db, google },
+    );
+    expect(res.headers.get("Location")).toBe("/app?github=existing");
+    expect((await new UsersDB(db).getUser("ann@example.com"))?.storage).toBe("gdrive");
+  });
+
   it("connect from the account page needs the same address on both sides", async () => {
     const db = sqliteD1(MIGRATIONS);
     await new UsersDB(db).addUser({ email: "bob@example.com", login: "claude-bob-abc123", session_id: "s1" });

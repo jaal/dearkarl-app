@@ -92,6 +92,8 @@ function Account(props: {
   userEmail: string;
   /** Just came back from /app/reconnect with fresh Google access. */
   reconnected?: boolean;
+  /** Signed up with an address that already had an account. */
+  existingAccount?: boolean;
   /** False when Karl cannot save to their storage right now. */
   driveConnected?: boolean;
   /** Where mail is saved (decisions/0016). */
@@ -166,6 +168,14 @@ function Account(props: {
           {github
             ? `Connected — mail is landing in ${props.githubRepo ?? "your repo"}.`
             : "Connected — mail is landing in your Drive folder."}
+        </p>
+      )}
+
+      {props.existingAccount && (
+        <p className="notice" role="status" style={{ marginTop: 16 }}>
+          <b>You already had an account with this address,</b> so we signed
+          you in to it. Your Karl address, and where Karl saves your mail, are
+          the same as before.
         </p>
       )}
 
