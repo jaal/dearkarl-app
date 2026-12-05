@@ -38,6 +38,8 @@ const RECONNECT_KEY = "dk_reconnecting";
 const RECONNECT_TTL_MS = 15 * 60 * 1000;
 // One-shot flags set by the OAuth callback and read by the page it lands on.
 const RECONNECTED_KEY = "dk_reconnected";
+// Set when the sign-up screen led to an account that already existed.
+const EXISTING_ACCOUNT_KEY = "dk_existing_account";
 const SIGNIN_FAILED_KEY = "dk_signin_failed";
 const DRIVE_MISSING_KEY = "dk_drive_missing";
 const ACCOUNT_DELETED_KEY = "dk_account_deleted";
@@ -233,6 +235,7 @@ function App(props: {
   const termsBox = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>(readStage);
   const [reconnected, setReconnected] = useState(false);
+  const [existingAccount, setExistingAccount] = useState(false);
   const [accountDeleted, setAccountDeleted] = useState(false);
   const [driveMissing, setDriveMissing] = useState(false);
   const [driveConnected, setDriveConnected] = useState(true);
@@ -343,8 +346,12 @@ function App(props: {
       navigateTo(reconnecting ? "/app/reconnect" : "/app");
       return;
     }
+    // The sign-up screen sets TERMS_KEY; the log-in page and reconnects don't.
+    const cameFromSignUp = readSession(TERMS_KEY) === "1";
     writeSession(TERMS_KEY, null);
     writeSession(BUILD_NOTES_KEY, null);
+    if (cameFromSignUp && !profile.isNewUser && !reconnecting)
+      writeSession(EXISTING_ACCOUNT_KEY, "1");
     // A brand-new account runs onboarding; an existing one (including a
     // reconnect) goes to the account page.
     writeSession(STAGE_KEY, profile.isNewUser ? "address" : "account");
@@ -363,7 +370,10 @@ function App(props: {
     if (gh !== null) {
       const base = gh.replace(/_new$/, "");
       if (GITHUB_ERRORS[base]) setError(GITHUB_ERRORS[base]);
-      else if (gh.endsWith("_new")) {
+      else if (base === "existing") {
+        setExistingAccount(true);
+        goToAccount();
+      } else if (gh.endsWith("_new")) {
         setStage("address");
         writeSession(STAGE_KEY, "address");
       } else if (GITHUB_NOTICES[base]) {
@@ -400,6 +410,7 @@ function App(props: {
       setGithubAvailable(session.githubAvailable === true);
       if (takeFlag(RECONNECTED_KEY) && session.driveConnected !== false)
         setReconnected(true);
+      if (takeFlag(EXISTING_ACCOUNT_KEY)) setExistingAccount(true);
     } else {
       setActiveSession(false);
       setUserEmail("");
@@ -636,6 +647,7 @@ function App(props: {
             karlEmail={karlEmail}
             userEmail={userEmail}
             reconnected={reconnected}
+            existingAccount={existingAccount}
             driveConnected={driveConnected}
             storage={storage}
             githubRepo={githubRepo}

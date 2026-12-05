@@ -218,7 +218,9 @@ async function callback(
     // mail keeps going to Drive unless it asked to connect GitHub.
     const wantsGitHub = isNew || saved.intent.connect || user.storage === "github";
     const session = sessionCookie(sessionId, SESSION_MAX_AGE);
-    if (!wantsGitHub) return redirect("/app", [clear, session]);
+    if (!wantsGitHub)
+      // From the sign-up screen (terms ticked): say it was an existing account.
+      return saved.intent.terms ? toApp("existing", [clear, session]) : redirect("/app", [clear, session]);
 
     // Made in this round trip, or on the way to the install page.
     const created = isNew || saved.intent.created;
