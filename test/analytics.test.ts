@@ -94,6 +94,55 @@ describe("worker analytics (decisions/0014)", () => {
     await expect(Promise.all(pending)).resolves.toBeDefined();
   });
 
+  describe("an account that objected (GDPR art. 21)", () => {
+    function objecting(check: (email: string) => Promise<boolean>) {
+      const sent: any[] = [];
+      const pending: Promise<unknown>[] = [];
+      const fetcher = (async (_url: string, init: RequestInit) => {
+        sent.push(JSON.parse(String(init.body)));
+        return new Response("{}", { status: 200 });
+      }) as unknown as typeof fetch;
+      const a = new Analytics({ ANALYTICS_HASH_KEY: KEY }, (p) => pending.push(p), fetcher, check);
+      return { a, sent, settle: () => Promise.all(pending) };
+    }
+
+    it("gets no account events; others' and anonymous events still go", async () => {
+      const { a, sent, settle } = objecting(async (e) => e === "no@example.com");
+      a.account("no@example.com", "mail_received", { outcome: "saved", size_bucket: "<10k" });
+      a.account("no@example.com", "mcp_call", { tool: "list_files", outcome: "ok" });
+      a.account("yes@example.com", "address_changed", {});
+      a.anonymous("server_error", { error_class: "unknown", route: "app" });
+      await settle();
+      expect(sent.map((b) => b.event).sort()).toEqual(["address_changed", "server_error"]);
+      expect(sent.find((b) => b.event === "address_changed").distinct_id).toBe(
+        await hashEmail(KEY, "yes@example.com"),
+      );
+      expect(sent.find((b) => b.event === "server_error").distinct_id).toBe("worker");
+    });
+
+    it("drops the event when the objection cannot be read", async () => {
+      const { a, sent, settle } = objecting(async () => {
+        throw new Error("D1 down");
+      });
+      a.account("me@example.com", "account_created", {});
+      await expect(settle()).resolves.toBeDefined();
+      expect(sent).toHaveLength(0);
+    });
+
+    it("looks the objection up once per address per request", async () => {
+      let lookups = 0;
+      const { a, sent, settle } = objecting(async () => {
+        lookups++;
+        return false;
+      });
+      a.account("me@example.com", "mcp_call", { tool: "list_files", outcome: "ok" });
+      a.account(" Me@Example.com", "mcp_call", { tool: "read_file", outcome: "ok" });
+      await settle();
+      expect(lookups).toBe(1);
+      expect(sent).toHaveLength(2);
+    });
+  });
+
   it("buckets sizes and classes Elastic errors without their message", () => {
     expect([9_999, 10_000, 999_999, 1_000_000].map(sizeBucket)).toEqual(["<10k", "<100k", "<1M", "≥1M"]);
     expect(elasticErrorClass(new Error("Elastic 401: bad key"))).toBe("elastic_4xx");

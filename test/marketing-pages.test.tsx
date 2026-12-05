@@ -119,6 +119,9 @@ describe("marketing pages", () => {
       </MemoryRouter>,
     );
     expect(screen.getAllByText(/Polityka prywatności/i).length).toBeGreaterThan(0);
+    // Numbered sections can be linked, e.g. the account page's /privacy#en-9.
+    expect(document.getElementById("en-9")?.textContent).toMatch(/^9\. The hosted service/);
+    expect(document.getElementById("pl-11")?.textContent).toMatch(/^11\. Twoje prawa/);
 
     render(
       <MemoryRouter>

@@ -23,6 +23,7 @@ export const ApiPaths = {
   loginEmail: api("login/email"),
   loginVerify: api("login/verify"),
   buildNotes: api("build-notes"),
+  analyticsObjection: api("analytics-objection"),
   githubStart: api("github/start"),
   githubCallback: api("github/callback"),
   githubRepos: api("github/repos"),
@@ -55,6 +56,26 @@ export function isBuildNotesState(value: unknown): value is BuildNotesState {
 
 export function isBuildNotesRequest(url: URL) {
   return url.pathname === ApiPaths.buildNotes;
+}
+
+/**
+ * `GET /api/analytics-objection` answers, and `POST` takes, `{ objected }`:
+ * the account page's switch for the service events (GDPR art. 21).
+ */
+export interface AnalyticsObjectionState {
+  objected: boolean;
+}
+
+export function isAnalyticsObjectionState(value: unknown): value is AnalyticsObjectionState {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as AnalyticsObjectionState).objected === "boolean"
+  );
+}
+
+export function isAnalyticsObjectionRequest(url: URL) {
+  return url.pathname === ApiPaths.analyticsObjection;
 }
 
 /** `POST /api/login/email`: mail a sign-in code to this address. */

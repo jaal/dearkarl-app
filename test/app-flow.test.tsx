@@ -11,6 +11,8 @@ vi.mock("../src/server", () => ({
   TERMS_NOT_ACCEPTED: "terms-not-accepted",
   getBuildNotes: vi.fn().mockResolvedValue(false),
   setBuildNotes: vi.fn(),
+  getAnalyticsObjection: vi.fn().mockResolvedValue(false),
+  setAnalyticsObjection: vi.fn(),
   getActiveSession: vi.fn(),
   getLoginUrl: vi.fn(),
   // GitHub off: the sign-up screen stays as it was (decisions/0016).

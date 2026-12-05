@@ -40,12 +40,12 @@ export default function LegalDoc(props: LegalDocProps): React.JSX.Element {
         </p>
         <section id="pl" lang="pl">
           <h1>{props.pl.title}</h1>
-          <Markdown>{props.pl.body}</Markdown>
+          <Markdown headingIdPrefix="pl">{props.pl.body}</Markdown>
         </section>
         <hr />
         <section id="en" lang="en">
           <h1>{props.en.title}</h1>
-          <Markdown>{props.en.body}</Markdown>
+          <Markdown headingIdPrefix="en">{props.en.body}</Markdown>
         </section>
       </article>
     </Base>
