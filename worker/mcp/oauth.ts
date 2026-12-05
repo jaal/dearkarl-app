@@ -2,12 +2,15 @@ import {
   AuthorizationError,
   CimdFetchError,
   OAuthProvider,
+  getOAuthApi,
   type ConsentDescription,
+  type OAuthProviderOptions,
   type OAuthHelpers,
 } from "@cloudflare/workers-oauth-provider";
 import UsersDB, { ApiTokensDB } from "../db";
 import { getSid } from "../api/utils";
 import { sha256Hex } from "./pat";
+import { SITE_ORIGIN } from "../../shared/urls";
 
 /**
  * OAuth 2.1 for /mcp, so Claude's apps (claude.ai, desktop, phone) can add
@@ -25,6 +28,8 @@ export const KARL_SCOPE = "karl:read";
 export interface KarlProps {
   /** The account's Google email; looked up again on every MCP request. */
   email: string;
+  /** How Claude got in: a personal token or an OAuth grant. Older grants lack it. */
+  via?: "pat" | "oauth";
 }
 
 type Handler = (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>;
@@ -32,15 +37,12 @@ type OAuthEnv = Env & { OAUTH_PROVIDER: OAuthHelpers };
 
 const providers = new Map<string, OAuthProvider<Env>>();
 
-/** One provider per origin: the resource and issuer are URLs on it. */
-export function oauthProvider(
+function providerOptions(
   origin: string,
   handlers: { mcp: Handler; app: Handler },
-): OAuthProvider<Env> {
-  let provider = providers.get(origin);
-  if (provider) return provider;
+): OAuthProviderOptions<Env> {
   const resource = `${origin}/mcp`;
-  provider = new OAuthProvider<Env>({
+  return {
     apiRoute: "/mcp",
     apiHandler: { fetch: (req, env, ctx) => handlers.mcp(req, env as Env, ctx) },
     defaultHandler: { fetch: (req, env, ctx) => handlers.app(req, env as Env, ctx) },
@@ -64,14 +66,39 @@ export function oauthProvider(
       const found = await tokensDb.findUserByTokenHash(await sha256Hex(token), Date.now());
       if (!found) return null;
       await tokensDb.touchToken(found.tokenId, Date.now()).catch(() => {});
-      return { props: { email: found.user.email } satisfies KarlProps, audience: resource };
+      return { props: { email: found.user.email, via: "pat" } satisfies KarlProps, audience: resource };
     },
-  });
+  };
+}
+
+/** One provider per origin: the resource and issuer are URLs on it. */
+export function oauthProvider(
+  origin: string,
+  handlers: { mcp: Handler; app: Handler },
+): OAuthProvider<Env> {
+  let provider = providers.get(origin);
+  if (provider) return provider;
+  provider = new OAuthProvider<Env>(providerOptions(origin, handlers));
   providers.set(origin, provider);
   return provider;
 }
 
-/** Revoke every connector grant a user gave, e.g. when the account is deleted. */
+const unused: Handler = async () => new Response(null, { status: 404 });
+
+/**
+ * Whether Claude can read this user's folder: a live personal token (Claude
+ * Code) or a connector grant (claude.ai, desktop, phone). Works outside fetch
+ * too — the email handler has no OAUTH_PROVIDER on its env — so it reads the
+ * grants through getOAuthApi with the same options.
+ */
+export async function hasClaudeConnection(env: Env, email: string): Promise<boolean> {
+  const tokens = await new ApiTokensDB(env.DB).listActiveTokens(email, Date.now());
+  if (tokens.length > 0) return true;
+  const api = getOAuthApi(providerOptions(SITE_ORIGIN, { mcp: unused, app: unused }), env);
+  const grants = await api.listUserGrants(email, { limit: 1 });
+  return grants.items.length > 0;
+}
+
 export async function revokeAllGrants(env: Env, email: string): Promise<void> {
   const oauth = (env as OAuthEnv).OAUTH_PROVIDER;
   if (!oauth) return;
@@ -188,7 +215,7 @@ export async function authorizeHandler(request: Request, env: Env): Promise<Resp
       const approved = await oauth.approveConsent(request, handle, {
         scope: [KARL_SCOPE, "offline_access"],
       });
-      const props: KarlProps = { email: user.email };
+      const props: KarlProps = { email: user.email, via: "oauth" };
       const { redirectTo } = await oauth.completeAuthorization({
         request: approved.request,
         userId: user.email,

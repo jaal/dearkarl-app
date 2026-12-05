@@ -1,16 +1,20 @@
-import React, { useEffect, useState } from "react";
-import { STEP_COUNT, Steps } from "./Steps";
+import React, { useEffect, useRef, useState } from "react";
+import GitHubIcon from "./GitHubIcon";
+import { Steps } from "./Steps";
 import style from "./App.module.css";
 import {
   deleteAccount,
   DRIVE_ACCESS_LOST,
   getActiveSession,
   getLoginUrl,
+  getGitHubAvailable,
   logout,
   requestToken,
+  TERMS_NOT_ACCEPTED,
   DRIVE_SCOPE_MISSING,
 } from "./server";
 import Account from "./Account";
+import { gitHubStartUrl } from "../shared/api";
 import Address from "./Address";
 import Connect from "./Connect";
 import CheckForMail from "./CheckForMail";
@@ -37,15 +41,55 @@ const RECONNECTED_KEY = "dk_reconnected";
 const SIGNIN_FAILED_KEY = "dk_signin_failed";
 const DRIVE_MISSING_KEY = "dk_drive_missing";
 const ACCOUNT_DELETED_KEY = "dk_account_deleted";
+// The sign-up boxes, carried across the trip to Google and sent with the code.
+const TERMS_KEY = "dk_signup_terms";
+const BUILD_NOTES_KEY = "dk_signup_build_notes";
+const TERMS_MISSING_KEY = "dk_terms_missing";
 
 const PAGE_TITLE = "Your account — dearkarl";
 const PAGE_DESCRIPTION =
   "Sign in with Google, get your Karl address, and connect Claude Code.";
 
+const TERMS_MISSING_MESSAGE =
+  "To create an account, tick “I accept the Terms of use” and continue again.";
 const SIGNIN_FAILED_MESSAGE =
   "Google sign-in didn't go through. Please try again.";
 const DRIVE_MISSING_MESSAGE =
   "Google didn't give Karl access to your Drive folder. Try again and tick the Drive box on Google's screen.";
+
+/**
+ * What /api/github/callback came back with (worker/api/github.ts). A "_new"
+ * ending means an account was just made: it starts onboarding.
+ */
+const GITHUB_ERRORS: Record<string, string> = {
+  failed: "GitHub sign-in didn't go through. Please try again.",
+  cancelled: "GitHub sign-in was cancelled. Nothing was changed.",
+  terms: TERMS_MISSING_MESSAGE,
+  no_verified_email:
+    "GitHub has no verified primary email address for your account. Verify one in GitHub's email settings, then try again.",
+  email_mismatch:
+    "Your GitHub account's primary email isn't the one you're signed in with here, so GitHub wasn't connected.",
+};
+const GITHUB_NOTICES: Record<string, string> = {
+  connected: "GitHub connected. Karl now saves your mail to the repo below.",
+  pick_repo: "GitHub connected. Pick the repo Karl should save to.",
+  no_private_repo:
+    "GitHub connected, but the DearKarl app has no private repo yet. Karl won't write to a public one.",
+};
+
+/** Reads ?github=… once and removes it from the address bar. */
+function takeGitHubOutcome(): string | null {
+  try {
+    const url = new URL(window.location.href);
+    const v = url.searchParams.get("github");
+    if (v === null) return null;
+    url.searchParams.delete("github");
+    window.history.replaceState({}, "", url.pathname + url.search);
+    return v;
+  } catch {
+    return null;
+  }
+}
 
 type Stage = "address" | "connect" | "checkmail" | "account";
 
@@ -182,11 +226,20 @@ function App(props: {
   const [karlEmail, setKarlEmail] = useState("");
   const [error, setError] = useState("");
   const [newsletter, setNewsletter] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  // Set when Continue is pressed with the terms unticked: shows the tip and
+  // marks the box, which also gets focus.
+  const [nudge, setNudge] = useState(false);
+  const termsBox = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>(readStage);
   const [reconnected, setReconnected] = useState(false);
   const [accountDeleted, setAccountDeleted] = useState(false);
   const [driveMissing, setDriveMissing] = useState(false);
   const [driveConnected, setDriveConnected] = useState(true);
+  const [storage, setStorage] = useState<"gdrive" | "github">("gdrive");
+  const [githubRepo, setGithubRepo] = useState<string | null>(null);
+  const [githubAvailable, setGithubAvailable] = useState(false);
+  const [githubNotice, setGithubNotice] = useState("");
 
   const goToAccount = () => {
     setStage("account");
@@ -197,6 +250,11 @@ function App(props: {
     setError("");
     setBusy(true);
     writeSession(RECONNECT_KEY, props.reconnect ? String(Date.now()) : null);
+    if (props.reconnect) {
+      // A reconnect makes no account; old sign-up answers must not ride along.
+      writeSession(TERMS_KEY, null);
+      writeSession(BUILD_NOTES_KEY, null);
+    }
 
     const loginUrl = await getLoginUrl();
     if (!loginUrl) {
@@ -206,6 +264,28 @@ function App(props: {
     }
     navigateTo(loginUrl.url);
     setBusy(false);
+  };
+
+  /** The sign-up screen's GitHub button: same gate, then off to GitHub. */
+  const signUpGitHub = () => {
+    if (!acceptedTerms) {
+      setNudge(true);
+      termsBox.current?.focus();
+      return;
+    }
+    navigateTo(gitHubStartUrl({ terms: true, notes: newsletter }));
+  };
+
+  /** The sign-up screen's button: remember both boxes, then go to Google. */
+  const signUpGoogle = () => {
+    if (!acceptedTerms) {
+      setNudge(true);
+      termsBox.current?.focus();
+      return;
+    }
+    writeSession(TERMS_KEY, "1");
+    writeSession(BUILD_NOTES_KEY, newsletter ? "1" : null);
+    return loginGoogle();
   };
 
   const logoutGoogle = async () => {
@@ -234,7 +314,18 @@ function App(props: {
 
     window.history.replaceState({}, "", "/app");
     const reconnecting = takePendingReconnect();
-    const profile = await requestToken(code);
+    const profile = await requestToken(code, {
+      acceptedTerms: readSession(TERMS_KEY) === "1",
+      buildNotes: readSession(BUILD_NOTES_KEY) === "1",
+    });
+    if (profile === TERMS_NOT_ACCEPTED) {
+      writeSession(TERMS_KEY, null);
+      writeSession(BUILD_NOTES_KEY, null);
+      writeSession(TERMS_MISSING_KEY, "1");
+      setBusy(false);
+      navigateTo("/app");
+      return;
+    }
     if (profile === DRIVE_SCOPE_MISSING) {
       // Signed in, but the Drive checkbox was left empty: no account was
       // made (or the old tokens were kept), so ask for the consent again.
@@ -252,6 +343,8 @@ function App(props: {
       navigateTo(reconnecting ? "/app/reconnect" : "/app");
       return;
     }
+    writeSession(TERMS_KEY, null);
+    writeSession(BUILD_NOTES_KEY, null);
     // A brand-new account runs onboarding; an existing one (including a
     // reconnect) goes to the account page.
     writeSession(STAGE_KEY, profile.isNewUser ? "address" : "account");
@@ -265,6 +358,19 @@ function App(props: {
   // the session check (only used to show the user's email) is in flight.
   const init = async () => {
     if (takeFlag(SIGNIN_FAILED_KEY)) setError(SIGNIN_FAILED_MESSAGE);
+    if (takeFlag(TERMS_MISSING_KEY)) setError(TERMS_MISSING_MESSAGE);
+    const gh = takeGitHubOutcome();
+    if (gh !== null) {
+      const base = gh.replace(/_new$/, "");
+      if (GITHUB_ERRORS[base]) setError(GITHUB_ERRORS[base]);
+      else if (gh.endsWith("_new")) {
+        setStage("address");
+        writeSession(STAGE_KEY, "address");
+      } else if (GITHUB_NOTICES[base]) {
+        setGithubNotice(GITHUB_NOTICES[base]);
+        goToAccount();
+      }
+    }
     // One-shot flags only ever switch a notice on: StrictMode runs this twice
     // in development, and the second run finds them already taken.
     if (takeFlag(ACCOUNT_DELETED_KEY)) setAccountDeleted(true);
@@ -289,12 +395,16 @@ function App(props: {
       setUserEmail(session.userEmail);
       setKarlEmail(session.karlEmail);
       setDriveConnected(session.driveConnected !== false);
+      setStorage(session.storage === "github" ? "github" : "gdrive");
+      setGithubRepo(session.githubRepo ?? null);
+      setGithubAvailable(session.githubAvailable === true);
       if (takeFlag(RECONNECTED_KEY) && session.driveConnected !== false)
         setReconnected(true);
     } else {
       setActiveSession(false);
       setUserEmail("");
       setKarlEmail("");
+      setGithubAvailable(await getGitHubAvailable());
     }
     setLoading(false);
   };
@@ -357,14 +467,7 @@ function App(props: {
               <Steps current={1} />
 
             <div className="card narrow">
-              <p className="eyebrow">Step 1 of {STEP_COUNT}</p>
-              <h1>Sign in with Google</h1>
-              <p className="lede">
-                One approval covers everything. Karl uses it to write mail into a
-                folder he makes in your Drive, and to read that folder back to
-                Claude. Later you can log in with Google or with a code we email
-                you.
-              </p>
+              <h1>{githubAvailable ? "Sign in with Google or GitHub" : "Sign in with Google"}</h1>
 
               <ul className="fence">
                 <li>
@@ -383,6 +486,17 @@ function App(props: {
                     Karl cannot see: <b>the rest of your Drive.</b>
                   </span>
                 </li>
+                {githubAvailable && (
+                  <li>
+                    <span className="ic yes">
+                      <CheckIcon />
+                    </span>
+                    <span>
+                      With GitHub instead: <b>one private repo you pick</b>, and
+                      none of your other repos.
+                    </span>
+                  </li>
+                )}
                 <li>
                   <span className="ic">
                     <LockIcon />
@@ -393,6 +507,84 @@ function App(props: {
                 </li>
               </ul>
 
+              {error && (
+                <p role="alert" className={style.error}>
+                  {error}
+                </p>
+              )}
+
+              <div className="btn-row">
+                {/* Not `disabled` while the terms are unticked: a disabled
+                    button gets no hover, focus or click, so it could not say
+                    why it is off. aria-disabled keeps it announced as off. */}
+                <span className="cta-wrap">
+                  <button
+                    className={acceptedTerms ? "btn" : "btn is-off"}
+                    data-attr="signup-google"
+                    onClick={signUpGoogle}
+                    disabled={busy}
+                    aria-disabled={!acceptedTerms}
+                    aria-describedby={acceptedTerms ? undefined : "terms-tip"}
+                  >
+                    <ContinueIcon />
+                    Continue with Google
+                  </button>
+                  {githubAvailable && (
+                    <button
+                      className={acceptedTerms ? "btn" : "btn is-off"}
+                      data-attr="signup-github"
+                      onClick={signUpGitHub}
+                      disabled={busy}
+                      aria-disabled={!acceptedTerms}
+                      aria-describedby={acceptedTerms ? undefined : "terms-tip"}
+                      style={{ marginLeft: 8 }}
+                    >
+                      <GitHubIcon />
+                      Continue with GitHub
+                    </button>
+                  )}
+                  {!acceptedTerms && (
+                    <span
+                      id="terms-tip"
+                      role="status"
+                      className={nudge ? "cta-tip show" : "cta-tip"}
+                    >
+                      First tick “I accept the Terms of use” below.
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              <label className={nudge ? "optin nudge" : "optin"}>
+                <input
+                  ref={termsBox}
+                  type="checkbox"
+                  name="terms"
+                  value="1"
+                  required
+                  aria-required="true"
+                  checked={acceptedTerms}
+                  onChange={(e) => {
+                    setAcceptedTerms(e.target.checked);
+                    if (e.target.checked) setNudge(false);
+                  }}
+                />
+                <span className="optin-t">
+                  I accept the{" "}
+                  <a href="/terms" target="_blank" rel="noopener">
+                    Terms of use
+                  </a>
+                  . <span className="optin-req">Required</span>
+                  <span className="optin-d">
+                    How we handle your data is in the{" "}
+                    <a href="/privacy" target="_blank" rel="noopener">
+                      Privacy notice
+                    </a>
+                    .
+                  </span>
+                </span>
+              </label>
+
               <label className="optin">
                 <input
                   type="checkbox"
@@ -402,7 +594,8 @@ function App(props: {
                   onChange={(e) => setNewsletter(e.target.checked)}
                 />
                 <span className="optin-t">
-                  Send me build notes, now and then.
+                  Send me build notes, now and then.{" "}
+                  <span className="optin-req">Optional</span>
                   <span className="optin-d">
                     Occasional email about what changed. Nothing to do with
                     running the product, and one click gets you off the list.
@@ -411,18 +604,6 @@ function App(props: {
                 </span>
               </label>
 
-              {error && (
-                <p role="alert" className={style.error}>
-                  {error}
-                </p>
-              )}
-
-              <div className="btn-row">
-                <button className="btn" data-attr="signup-google" onClick={loginGoogle} disabled={busy}>
-                  <ContinueIcon />
-                  Continue with Google
-                </button>
-              </div>
               <p className="small" style={{ marginTop: 16 }}>
                 Scope <code>drive.file</code> — the one that lets an app touch
                 only the files it created. You can cut this off from your Google
@@ -438,12 +619,16 @@ function App(props: {
           <Address
             karlEmail={karlEmail}
             userEmail={userEmail}
+            storage={storage}
+            githubRepo={githubRepo}
             onNext={() => setStage("connect")}
           />
         ) : stage === "connect" ? (
           <Connect
             karlEmail={karlEmail}
             userEmail={userEmail}
+            storage={storage}
+            githubRepo={githubRepo}
             onNext={() => setStage("checkmail")}
           />
         ) : stage === "checkmail" ? (
@@ -454,6 +639,14 @@ function App(props: {
             userEmail={userEmail}
             reconnected={reconnected}
             driveConnected={driveConnected}
+            storage={storage}
+            githubRepo={githubRepo}
+            githubAvailable={githubAvailable}
+            onStorageChanged={() => {
+              setGithubNotice("");
+              init();
+            }}
+            notice={githubNotice}
             error={error}
             busy={busy}
             onLogout={logoutGoogle}

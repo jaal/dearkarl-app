@@ -4,3 +4,11 @@ GOOGLE_STUB=1
 GOOGLE_CLIENT_SECRET={"web":{"client_id":"stub","client_secret":"stub","auth_uri":"http://localhost:5173/api/stub/google/auth","token_uri":"https://oauth2.googleapis.com/token","redirect_uri":"http://localhost:5173"}}
 ELASTIC_SECRET={"apiKey":"stub","username":"karl@mail.dearkarl.com"}
 DIAGNOSTIC_EMAIL=hi@dearkarl.com
+# GitHub (decisions/0016), simulated by worker/dev/stubGitHub.ts. The private
+# key is not in here: `node scripts/dev-github-key.mjs >> .dev.vars` adds a
+# throwaway one (e2e/serve.mjs does it for the e2e run).
+GITHUB_APP_ID=1
+GITHUB_APP_CLIENT_ID=Iv1.stub
+GITHUB_APP_CLIENT_SECRET=stub
+GITHUB_APP_SLUG=dearkarl-stub
+GITHUB_APP_WEB_BASE=http://localhost:5173/api/stub/github

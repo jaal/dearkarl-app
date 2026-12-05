@@ -55,8 +55,9 @@ mail daily, but no stranger has installed it yet. If you are the first, the
 install is the part most likely to have a rough edge — open an issue and it gets
 fixed the same week.
 
-Want it without running anything yourself? There is a waiting list for a hosted
-version: <https://tally.so/r/jaXgz9>
+Want it without running anything yourself? The hosted version is open: sign in
+with Google at <https://dearkarl.com> and you get your own address in a minute.
+Mail lands in a folder in your Google Drive instead of a GitHub repo.
 
 ## How it works
 

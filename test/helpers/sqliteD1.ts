@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 
 /**
  * A minimal D1 stand-in over Node's built-in SQLite, for handler tests that
- * should run real SQL. Covers prepare/bind/first/run/all and batch.
+ * should run real SQL. Covers prepare/bind/first/run/all, batch and exec.
  */
 export function sqliteD1(migrations: string[]): D1Database {
   const db = new DatabaseSync(":memory:");
@@ -23,6 +23,11 @@ export function sqliteD1(migrations: string[]): D1Database {
   });
   return {
     prepare: (sql: string) => statement(sql),
+    /** Runs raw SQL, e.g. a later migration over rows already there. */
+    exec: async (sql: string) => {
+      db.exec(sql);
+      return { count: 1, duration: 0 };
+    },
     batch: async (stmts: { run: () => Promise<unknown> }[]) => {
       db.exec("BEGIN");
       try {

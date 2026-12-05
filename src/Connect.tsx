@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { STEP_COUNT, Steps } from "./Steps";
+import { Steps } from "./Steps";
 import style from "./App.module.css";
 import { formatKarlAddress } from "./karlAddress";
 import { createApiToken } from "./server";
@@ -46,6 +46,9 @@ function CopyTickIcon() {
 }
 
 function Connect(props: {
+  /** Where mail is saved (decisions/0016). Absent = Google Drive. */
+  storage?: "gdrive" | "github";
+  githubRepo?: string | null;
   karlEmail: string;
   userEmail: string;
   onNext: () => void;
@@ -86,7 +89,6 @@ function Connect(props: {
       <Steps current={3} />
 
       <div className="card narrow">
-        <p className="eyebrow">Step 3 of {STEP_COUNT}</p>
         <h1>Paste this into Claude Code</h1>
 
         {token ? (
@@ -146,7 +148,17 @@ function Connect(props: {
               <b>Your address:</b> <code>{karlAddress}</code>
             </li>
             <li>
-              <b>Mail lands in:</b> your Drive folder <code>dearkarl</code>
+              <b>Mail lands in:</b>{" "}
+              {props.storage === "github" ? (
+                <>
+                  the <code>inbox</code> folder of{" "}
+                  <code>{props.githubRepo ?? "your GitHub repo"}</code>
+                </>
+              ) : (
+                <>
+                  your Drive folder <code>dearkarl</code>
+                </>
+              )}
             </li>
             <li>
               <b>Mail is accepted from:</b> <code>{props.userEmail}</code> — and

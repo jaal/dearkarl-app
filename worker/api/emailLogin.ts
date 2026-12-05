@@ -1,3 +1,4 @@
+import { Analytics, elasticErrorClass, noAnalytics } from "../analytics";
 import {
   ApiPaths,
   type LoginCodeVerified,
@@ -75,6 +76,7 @@ export async function emailLoginHandler(
   request: Request,
   env: Pick<Env, "DB" | "ELASTIC_SECRET">,
   now: Clock = Date.now,
+  analytics: Analytics = noAnalytics,
 ): Promise<Response> {
   if (request.method !== "POST") return new ErrorResponse(ApiErrors.InvalidRequest);
   const url = new URL(request.url);
@@ -110,7 +112,17 @@ export async function emailLoginHandler(
           .bind(email, await hashLoginCode(email, code), t + LOGIN_CODE_TTL_MS, t)
           .run();
         const mail = loginCodeEmail({ code, minutes: LOGIN_CODE_TTL_MS / 60000 });
-        await sendEmail(creds, { to: user.email, subject: mail.subject, text: mail.html });
+        try {
+          await sendEmail(creds, { to: user.email, subject: mail.subject, text: mail.html });
+          analytics.account(user.email, "login_code_sent", { outcome: "ok", status_class: "2xx" });
+        } catch (e) {
+          const cls = elasticErrorClass(e);
+          analytics.account(user.email, "login_code_sent", {
+            outcome: "error",
+            status_class: cls === "elastic_4xx" ? "4xx" : cls === "elastic_5xx" ? "5xx" : undefined,
+          });
+          throw e;
+        }
       }
     }
     return json({ sent: true });

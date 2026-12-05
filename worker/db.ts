@@ -7,6 +7,16 @@ export interface UserTableRow {
   refresh_token?: string | null;
   refresh_expires?: number | null;
   session_id?: string | null;
+  /** Random id (decisions 0015); never derived from the email. */
+  user_id?: string | null;
+  created_at?: number | null;
+  terms_accepted_at?: number | null;
+  terms_version?: string | null;
+  /** decisions/0016: 'gdrive' (default) or 'github'. */
+  storage?: string | null;
+  gh_installation_id?: number | null;
+  gh_repo_id?: number | null;
+  gh_repo?: string | null;
 }
 
 class UsersDB {
@@ -43,8 +53,20 @@ class UsersDB {
    */
   async deleteAccount(email: string): Promise<void> {
     await this.db.batch([
+      // Traces are kept two years (privacy §10); expire the old ones here, so
+      // no scheduled job is needed.
+      this.db.prepare(`DELETE FROM deleted_accounts WHERE deleted_on < date('now', '-2 years')`),
+      // The trace (decisions 0015): id and days only, no address.
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO deleted_accounts (user_id, created_on, deleted_on)
+           SELECT user_id, date(created_at / 1000, 'unixepoch'), date('now')
+           FROM users WHERE email = ? AND user_id IS NOT NULL`,
+        )
+        .bind(email),
       this.db.prepare(`DELETE FROM api_tokens WHERE email = ?`).bind(email),
       this.db.prepare(`DELETE FROM login_codes WHERE email = ?`).bind(email),
+      this.db.prepare(`DELETE FROM build_notes WHERE email = ?`).bind(email),
       this.db.prepare(`DELETE FROM users WHERE email = ?`).bind(email),
     ]);
   }
@@ -109,8 +131,9 @@ class UsersDB {
   async addUser(user: UserTableRow): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO users (email, login, access_token, access_expires, refresh_token, refresh_expires, session_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (email, login, access_token, access_expires, refresh_token, refresh_expires, session_id,
+                            user_id, created_at, terms_accepted_at, terms_version)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         user.email,
@@ -120,7 +143,55 @@ class UsersDB {
         user.refresh_token ?? null,
         user.refresh_expires ?? null,
         user.session_id ?? null,
+        user.user_id ?? null,
+        user.created_at ?? null,
+        user.terms_accepted_at ?? null,
+        user.terms_version ?? null,
       )
+      .run();
+  }
+
+  /**
+   * Point the account at a GitHub installation. `repo` is null while the
+   * installation covers several repos and the user has not picked one yet;
+   * `installationId` is null while the App is not installed yet.
+   */
+  async setGitHubStorage(
+    email: string,
+    installationId: number | null,
+    repo: { id: number; full_name: string } | null,
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users SET storage = 'github', gh_installation_id = ?, gh_repo_id = ?, gh_repo = ?
+         WHERE email = ?`,
+      )
+      .bind(installationId, repo?.id ?? null, repo?.full_name ?? null, email)
+      .run();
+  }
+
+  /** Back to Drive. The GitHub fields go with it: no record of a repo we no longer write to. */
+  async setDriveStorage(email: string): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users SET storage = 'gdrive', gh_installation_id = NULL, gh_repo_id = NULL, gh_repo = NULL
+         WHERE email = ?`,
+      )
+      .bind(email)
+      .run();
+  }
+
+  /**
+   * Record that an account accepted the terms, for accounts made before
+   * acceptance was stored. Keeps an earlier acceptance as it is.
+   */
+  async recordTermsAcceptance(email: string, version: string, now: number): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users SET terms_accepted_at = ?, terms_version = ?
+         WHERE email = ? AND terms_accepted_at IS NULL`,
+      )
+      .bind(now, version, email)
       .run();
   }
 
@@ -186,6 +257,37 @@ export type TokenUser = { user: UserTableRow; tokenId: number };
  * Access to the `api_tokens` table — Personal Access Tokens used to
  * authenticate MCP clients. Only SHA-256 hashes of tokens are persisted.
  */
+/** Where consent came from: the sign-up box or the account page. */
+export type BuildNotesSource = "signup" | "account";
+
+/** The build-notes list (decisions 0011): a row means "yes, mail me". */
+export class BuildNotesDB {
+  constructor(private db: D1Database) {}
+
+  async isSubscribed(email: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(`SELECT 1 AS found FROM build_notes WHERE email = ?`)
+      .bind(email)
+      .first();
+    return row !== null;
+  }
+
+  /** Keeps the first consent's time and source if the row already exists. */
+  async subscribe(email: string, source: BuildNotesSource, now: number): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO build_notes (email, consented_at, source) VALUES (?, ?, ?)
+         ON CONFLICT(email) DO NOTHING`,
+      )
+      .bind(email, now, source)
+      .run();
+  }
+
+  async unsubscribe(email: string): Promise<void> {
+    await this.db.prepare(`DELETE FROM build_notes WHERE email = ?`).bind(email).run();
+  }
+}
+
 class ApiTokensDB {
   constructor(private readonly db: D1Database) {}
 

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
+import GitHubIcon from "./GitHubIcon";
 import style from "./App.module.css";
-import { requestLoginCode, verifyLoginCode } from "./server";
+import { getGitHubAvailable, requestLoginCode, verifyLoginCode } from "./server";
+import { gitHubStartUrl } from "../shared/api";
 import Base from "./marketing/Base";
 import usePageMeta from "./marketing/usePageMeta";
 import useSignedIn from "./marketing/useSignedIn";
@@ -22,8 +24,9 @@ function afterLogin(): string {
 }
 
 /**
- * /login: returning users get a one-time code by email. New accounts are
- * made at /app, with Google, because the Drive folder needs a Google account.
+ * /login: returning users get a one-time code by email, or sign in with
+ * GitHub when the deployment offers it. New accounts are made at /app, where
+ * the terms box is.
  */
 export default function Login(): React.JSX.Element {
   usePageMeta({ title: PAGE_TITLE, description: PAGE_DESCRIPTION });
@@ -34,6 +37,11 @@ export default function Login(): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [resent, setResent] = useState(false);
+  const [githubAvailable, setGithubAvailable] = useState(false);
+
+  useEffect(() => {
+    getGitHubAvailable().then(setGithubAvailable);
+  }, []);
 
   // Already logged in: nothing to do here.
   useEffect(() => {
@@ -94,7 +102,7 @@ export default function Login(): React.JSX.Element {
           {sentTo === null ? (
             <form onSubmit={onEmail}>
               <p className="lede">
-                Enter the Google address you signed up with. We'll email you a
+                Enter the address you signed up with. We'll email you a
                 one-time code.
               </p>
               <label className="login-label">
@@ -114,6 +122,14 @@ export default function Login(): React.JSX.Element {
                 <button className="btn" type="submit" data-attr="login-send-code" disabled={busy}>
                   Email me a code
                 </button>
+                {/* Not while connecting Claude: GitHub returns to /app, which
+                    would drop the pending approval. */}
+                {githubAvailable && afterLogin() === "/app" && (
+                  <a className="btn ghost" data-attr="login-github" href={gitHubStartUrl({})}>
+                    <GitHubIcon />
+                    Log in with GitHub
+                  </a>
+                )}
               </div>
             </form>
           ) : (

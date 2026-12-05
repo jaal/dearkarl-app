@@ -1,18 +1,13 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import App from "./App.tsx";
 import { AppProvider } from "./context/AppContext.tsx";
 import "./mvp2.css";
 import "@fontsource/jost/latin-400.css";
 import "@fontsource/jost/latin-500.css";
 import "./marketing/paper.css";
-import Home from "./marketing/Home.tsx";
-import BlogIndex from "./marketing/BlogIndex.tsx";
-import BlogPost from "./marketing/BlogPost.tsx";
-import Privacy from "./marketing/Privacy.tsx";
-import Terms from "./marketing/Terms.tsx";
-import NotFound from "./marketing/NotFound.tsx";
+import { marketingRoutes } from "./marketing/routes.tsx";
 import Login from "./Login.tsx";
 import Consent from "./Consent.tsx";
 
@@ -38,7 +33,7 @@ function AppShell(props: { reconnect?: boolean }) {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
+const tree = (
   <StrictMode>
     <AppProvider>
       <BrowserRouter>
@@ -47,17 +42,17 @@ createRoot(document.getElementById("root")!).render(
           {/* Linked from the "Please sign in to DearKarl again" mail. */}
           <Route path="/app/reconnect" element={<AppShell reconnect />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/blog" element={<BlogIndex />} />
-          <Route path="/blog/:slug" element={<BlogPost />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/terms" element={<Terms />} />
-          <Route path="/polityka-prywatnosci" element={<Navigate to="/privacy#pl" replace />} />
-          <Route path="/regulamin" element={<Navigate to="/terms#pl" replace />} />
-          <Route path="/" element={<Home />} />
-          <Route path="*" element={<NotFound />} />
+          {marketingRoutes}
         </Routes>
         <Consent />
       </BrowserRouter>
     </AppProvider>
-  </StrictMode>,
+  </StrictMode>
 );
+
+// Marketing pages arrive prerendered (scripts/prerender.mjs), so React adopts
+// the HTML that is already there instead of drawing it again. The app pages
+// (/app, /login) are an empty shell and are rendered from scratch.
+const root = document.getElementById("root")!;
+if (root.firstElementChild) hydrateRoot(root, tree);
+else createRoot(root).render(tree);

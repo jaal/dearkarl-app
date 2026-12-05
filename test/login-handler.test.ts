@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import loginHandler from "../worker/api/login";
+import { TERMS_VERSION } from "../shared/legal";
 
 // Shared mocks: the handler news up GoogleToken and UsersDB internally, so we
 // replace those modules and control their methods from the test. hoisted() keeps
@@ -16,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   updateUserTokens: vi.fn(),
   loginExists: vi.fn(),
   addressNameTaken: vi.fn(),
+  subscribe: vi.fn(),
+  recordTermsAcceptance: vi.fn(),
 }));
 
 const DRIVE_GRANT =
@@ -40,6 +43,10 @@ vi.mock("../worker/db", () => ({
     updateUserTokens = mocks.updateUserTokens;
     loginExists = mocks.loginExists;
     addressNameTaken = mocks.addressNameTaken;
+    recordTermsAcceptance = mocks.recordTermsAcceptance;
+  },
+  BuildNotesDB: class {
+    subscribe = mocks.subscribe;
   },
 }));
 
@@ -150,6 +157,9 @@ describe("/api/active", () => {
       userEmail: "user@example.com",
       karlEmail: "karl-login",
       driveConnected: true,
+      storage: "gdrive",
+      githubRepo: null,
+      githubAvailable: false,
     });
   });
 });
@@ -158,13 +168,65 @@ describe("/api/code", () => {
   // An unsigned JWT is enough: the handler only base64-decodes the payload.
   const idToken = `x.${btoa(JSON.stringify({ email: "user@example.com" }))}.x`;
 
-  function codeRequest() {
+  function codeRequest(consents: object = { acceptedTerms: true }) {
     return apiRequest("/api/code", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: "abc" }),
+      body: JSON.stringify({ code: "abc", ...consents }),
     });
   }
+
+  it("stores a random id, the creation time and the accepted terms version on a new account", async () => {
+    mocks.getUser.mockResolvedValue(null);
+    mocks.loginExists.mockResolvedValue(false);
+    await loginHandler(codeRequest(), SECRET, noDb);
+    const row = mocks.addUser.mock.calls[0][0];
+    expect(row.user_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(row.user_id).not.toContain("user");
+    expect(row.created_at).toEqual(expect.any(Number));
+    expect(row.terms_accepted_at).toBe(row.created_at);
+    expect(row.terms_version).toBe(TERMS_VERSION);
+  });
+
+  it("records the terms for an older account only when its user ticked them", async () => {
+    mocks.getUser.mockResolvedValue({ email: "user@example.com", login: "karl" });
+    await loginHandler(codeRequest({}), SECRET, noDb);
+    expect(mocks.recordTermsAcceptance).not.toHaveBeenCalled();
+    await loginHandler(codeRequest({ acceptedTerms: true }), SECRET, noDb);
+    expect(mocks.recordTermsAcceptance).toHaveBeenCalledWith("user@example.com", TERMS_VERSION, expect.any(Number));
+  });
+
+  it("makes no account when the terms box was not ticked", async () => {
+    mocks.getUser.mockResolvedValue(null);
+    mocks.loginExists.mockResolvedValue(false);
+    const onNew = vi.fn();
+    const res = await loginHandler(codeRequest({}), SECRET, noDb, onNew);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "TERMS_NOT_ACCEPTED" });
+    expect(mocks.addUser).not.toHaveBeenCalled();
+    expect(mocks.subscribe).not.toHaveBeenCalled();
+    expect(onNew).not.toHaveBeenCalled();
+  });
+
+  it("does not ask a returning user for the terms again", async () => {
+    mocks.getUser.mockResolvedValue({ email: "user@example.com", login: "karl" });
+    const res = await loginHandler(codeRequest({}), SECRET, noDb);
+    expect(res.status).toBe(200);
+  });
+
+  it("puts a new user on the build-notes list only when they ticked it", async () => {
+    mocks.getUser.mockResolvedValue(null);
+    mocks.loginExists.mockResolvedValue(false);
+    const onNew = vi.fn();
+
+    await loginHandler(codeRequest({ acceptedTerms: true }), SECRET, noDb, onNew);
+    expect(mocks.subscribe).not.toHaveBeenCalled();
+    expect(onNew).toHaveBeenLastCalledWith(expect.objectContaining({ buildNotes: false }));
+
+    await loginHandler(codeRequest({ acceptedTerms: true, buildNotes: true }), SECRET, noDb, onNew);
+    expect(mocks.subscribe).toHaveBeenCalledWith("user@example.com", "signup", expect.any(Number));
+    expect(onNew).toHaveBeenLastCalledWith(expect.objectContaining({ buildNotes: true }));
+  });
 
   beforeEach(() => {
     mocks.getAccessToken.mockResolvedValue({
@@ -186,6 +248,24 @@ describe("/api/code", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ type: "PROFILE", isNewUser: true });
     expect(mocks.addUser).toHaveBeenCalled();
+  });
+
+  it("reports a new account once, and a returning sign-in not at all", async () => {
+    const onNew = vi.fn();
+    mocks.getUser.mockResolvedValue(null);
+    mocks.loginExists.mockResolvedValue(false);
+    await loginHandler(codeRequest(), SECRET, noDb, onNew);
+    expect(onNew).toHaveBeenCalledTimes(1);
+    expect(onNew).toHaveBeenCalledWith({
+      email: "user@example.com",
+      login: expect.any(String),
+      buildNotes: false,
+    });
+
+    onNew.mockClear();
+    mocks.getUser.mockResolvedValue({ email: "user@example.com", login: "karl" });
+    await loginHandler(codeRequest(), SECRET, noDb, onNew);
+    expect(onNew).not.toHaveBeenCalled();
   });
 
   it("marks a returning sign-in (e.g. a reconnect) as an existing user", async () => {

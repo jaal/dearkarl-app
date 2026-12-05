@@ -1,7 +1,6 @@
 import { formatAddress } from "../../shared/address";
 import PostalMime from "postal-mime";
 import UsersDB, { claimUnknownSenderNotice } from "../db";
-import GoogleDrive, { DriveAuthError } from "../google/drive";
 import sendEmail, {
   ElasticEmailCredentials,
   sendDiagnosticEmail,
@@ -9,33 +8,31 @@ import sendEmail, {
 import {
   EmailContent,
   couldNotSaveEmail,
+  repoPublicEmail,
   diagAuthRejectedSubject,
   diagNoVerdictSubject,
-  savedEmail,
+  savedConfirmation,
   signInAgainEmail,
   unknownSenderEmail,
   wrongAddressEmail,
 } from "./messages";
 import GoogleToken from "../google/token";
-import { getValidToken } from "./utils";
+import { StoreRefusedError, isStoreAuthError, openStore, providerOf } from "../storage";
 import { htmlToMarkdown } from "../../shared/html-to-md";
 import { cloudflareVerdict, explicitlyFailed, provenSenders } from "./senderCheck";
-
-/** Google Drive rejects these in names; also cap the length. */
-function safeFileName(name: string): string {
-  const cleaned = name.replace(/[/\\\r\n\t]+/g, "-").trim();
-  return (cleaned || "message").slice(0, 120);
-}
+import { Analytics, noAnalytics, sizeBucket } from "../analytics";
 
 export async function emailHandler(
   env: Env,
   message: ForwardableEmailMessage,
   creds: ElasticEmailCredentials,
+  analytics: Analytics = noAnalytics,
 ) {
   const parser = new PostalMime();
   const rawEmail = new Response(message.raw as unknown as BodyInit);
   const email = await parser.parse(await rawEmail.arrayBuffer());
 
+  const size_bucket = sizeBucket(message.rawSize);
   const diagnosticTo = (env as { DIAGNOSTIC_EMAIL?: string }).DIAGNOSTIC_EMAIL;
   const send = (to: string, content: EmailContent) =>
     sendEmail(creds, { to, subject: content.subject, text: content.html });
@@ -50,6 +47,7 @@ export async function emailHandler(
     return;
   }
   if (explicitlyFailed(verdict)) {
+    analytics.anonymous("mail_received", { outcome: "sender_rejected", size_bucket });
     await sendDiagnosticEmail(creds, diagAuthRejectedSubject, `rawSize=${message.rawSize}`, diagnosticTo);
     return;
   }
@@ -62,6 +60,7 @@ export async function emailHandler(
     if (user) break;
   }
   if (!user) {
+    analytics.anonymous("mail_received", { outcome: "sender_rejected", size_bucket });
     // Reply only to an address SPF vouched for: an unproven envelope may be
     // someone else's address typed in by a forger, who'd make Karl spam them.
     const replyTo = senders.find((s) => s.via === "envelope")?.address;
@@ -86,42 +85,50 @@ export async function emailHandler(
     return;
   }
 
-  const secret = env.GOOGLE_CLIENT_SECRET;
-  const client = new GoogleToken(secret);
-
-  const accessToken = await getValidToken(user, client, db);
-  if (accessToken === null) {
-    await send(user.email, signInAgainEmail());
+  const dest = providerOf(user);
+  const store = await openStore(user, {
+    env,
+    google: new GoogleToken(env.GOOGLE_CLIENT_SECRET),
+    db,
+  });
+  if (store === null) {
+    await send(user.email, signInAgainEmail(dest));
     return;
   }
 
-  const drive = new GoogleDrive(accessToken);
-  const filename = safeFileName(
-    email.subject ?? `${crypto.randomUUID().split("-")[0]}.md`,
-  );
-
+  // An empty destination before this save means this is the first one. No
+  // field records it: emptying the folder by hand just earns the mail again.
+  let first = false;
   try {
-    const rootFolder = await drive.getRootFolderId();
-    await drive.pushFile(
-      rootFolder,
-      filename,
-      email.html ? htmlToMarkdown(email.html) : (email.text ?? "NONE"),
-    );
-  } catch (e: any) {
+    first = !(await store.hasFiles().catch(() => true));
+    await store.save({
+      subject: email.subject,
+      markdown: email.html ? htmlToMarkdown(email.html) : (email.text ?? "NONE"),
+      receivedAt: new Date(),
+    });
+  } catch (e: unknown) {
     // Only an actual authorization failure should tell the user to log in
     // again — otherwise the advice is wrong and sends them in a loop.
-    const isAuthProblem = e instanceof DriveAuthError;
     await send(
       user.email,
-      isAuthProblem
-        ? signInAgainEmail()
-        : couldNotSaveEmail(),
+      e instanceof StoreRefusedError
+        ? repoPublicEmail()
+        : isStoreAuthError(e)
+          ? signInAgainEmail(dest)
+          : couldNotSaveEmail(dest),
     );
     return;
   }
   // Outside the try: the file is already in Drive, so a failed confirmation
   // must not turn into "I couldn't save your email".
-  await send(user.email, savedEmail());
+  // Loaded lazily: the OAuth library imports cloudflare:workers, which the
+  // node test runner (and dev/stub.ts, which imports this file) cannot load.
+  const claudeConnected = first
+    ? await import("../mcp/oauth")
+        .then((m) => m.hasClaudeConnection(env, user.email))
+        .catch(() => false)
+    : false;
+  await send(user.email, savedConfirmation({ first, claudeConnected, dest }));
 }
 
 export default emailHandler;

@@ -2,11 +2,13 @@ import React, { useState } from "react";
 import style from "./App.module.css";
 import { formatKarlAddress } from "./karlAddress";
 import { ApiTokens } from "./ApiTokens";
+import { BuildNotes } from "./BuildNotes";
 import { CopyButton } from "./CopyButton";
 import { changeAddressName } from "./server";
 import { KARL_ADDRESS_DOMAIN } from "./karlAddress";
 import { parseLocalPart } from "../shared/address";
-import { ApiPaths } from "../shared/api";
+import { gitHubStartUrl } from "../shared/api";
+import { Storage } from "./Storage";
 
 /** Inline editor for the address, shown in place of the address row's value.
     The prefix stays; the readable part is the user's; the ending is drawn
@@ -89,9 +91,17 @@ function Account(props: {
   userEmail: string;
   /** Just came back from /app/reconnect with fresh Google access. */
   reconnected?: boolean;
-  /** False when Karl cannot save to their Drive right now. */
+  /** False when Karl cannot save to their storage right now. */
   driveConnected?: boolean;
+  /** Where mail is saved (decisions/0016). */
+  storage?: "gdrive" | "github";
+  githubRepo?: string | null;
+  githubAvailable?: boolean;
+  /** Storage changed on this page: reload the session. */
+  onStorageChanged?: () => void;
   error?: string;
+  /** One-off good news, e.g. after connecting GitHub. */
+  notice?: string;
   busy?: boolean;
   onLogout: () => void;
   onDeleteAccount: () => void;
@@ -100,11 +110,36 @@ function Account(props: {
   const karlAddress = formatKarlAddress(props.karlEmail);
   const [editingAddress, setEditingAddress] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const github = props.storage === "github";
+  const place = github ? "repo" : "folder";
+  const where = github ? "GitHub" : "Drive";
 
   return (
     <div className="card">
       <h1>Your account</h1>
-      {props.driveConnected === false ? (
+      {props.driveConnected === false && github ? (
+        <>
+          <p className="status bad">
+            <span className="led" aria-hidden="true" />
+            Not connected — Karl can't reach your GitHub repo.
+          </p>
+          {props.githubRepo && (
+            <div className="warn" role="alert" style={{ marginTop: 16 }}>
+              <p>
+                <b>Karl can't save to {props.githubRepo}.</b> Mail you send now
+                is not saved. This happens when the DearKarl app is removed
+                from GitHub, when the repo is taken out of it, or when the repo
+                is made public.
+              </p>
+              <div className="btn-row" style={{ marginTop: 12 }}>
+                <a className="btn" data-attr="account-github-reconnect" href={gitHubStartUrl({ connect: true })}>
+                  Connect GitHub again
+                </a>
+              </div>
+            </div>
+          )}
+        </>
+      ) : props.driveConnected === false ? (
         <>
           <p className="status bad">
             <span className="led" aria-hidden="true" />
@@ -127,7 +162,9 @@ function Account(props: {
       ) : (
         <p className="status">
           <span className="led" aria-hidden="true" />
-          Connected — mail is landing in your Drive folder.
+          {github
+            ? `Connected — mail is landing in ${props.githubRepo ?? "your repo"}.`
+            : "Connected — mail is landing in your Drive folder."}
         </p>
       )}
 
@@ -138,6 +175,11 @@ function Account(props: {
         </p>
       )}
 
+      {props.notice && (
+        <p className="notice" role="status" style={{ marginTop: 16 }}>
+          {props.notice}
+        </p>
+      )}
       {props.error && (
         <p role="alert" className={style.error}>
           {props.error}
@@ -171,25 +213,21 @@ function Account(props: {
             </span>
           )}
         </div>
-        <div className="rowitem">
-          <span className="k">Your Drive folder</span>
-          <span className="v">
-            <a
-              href={ApiPaths.driveFolder}
-              target="_blank"
-              rel="noopener"
-            >
-              Open in Drive ↗
-            </a>
-          </span>
-        </div>
+        <Storage
+          storage={props.storage ?? "gdrive"}
+          githubRepo={props.githubRepo ?? null}
+          githubAvailable={props.githubAvailable === true}
+          onChanged={() => props.onStorageChanged?.()}
+        />
         <div className="rowitem">
           <span className="k">Senders allowed to write to you</span>
           <span className="v">{props.userEmail}</span>
         </div>
       </div>
 
-      <ApiTokens />
+      <BuildNotes />
+
+      <ApiTokens storage={props.storage} />
 
       <h2>Leaving</h2>
       <div className="danger-zone">
@@ -198,7 +236,7 @@ function Account(props: {
             <span className="v">Log out</span>
             <br />
             <span className="small">
-              Stops this browser session. Your folder and every file in it stay
+              Stops this browser session. Your {place} and every file in it stay
               exactly where they are, and stay yours.
             </span>
           </span>
@@ -220,13 +258,15 @@ function Account(props: {
                 <>
                   <b>This cannot be undone.</b> Your address{" "}
                   <code>{karlAddress}</code> stops working at once, Karl loses
-                  access to your Drive, and we delete what we hold about you.
-                  The dearkarl folder and every file in it stay in your Drive.
+                  access to your {where}, and we delete what we hold about you.
+                  {github
+                    ? " The repo and every file in it stay yours."
+                    : " The dearkarl folder and every file in it stay in your Drive."}
                 </>
               ) : (
                 <>
-                  Gives up your address and removes what we hold about you. Your
-                  folder and its files stay in your Drive.
+                  Gives up your address and removes what we hold about you. Your{" "}
+                  {place} and its files stay in your {where}.
                 </>
               )}
             </span>

@@ -17,6 +17,11 @@ export const ApiErrors = {
     code: "LOGIN_CODE_INVALID",
     msg: "That code is wrong or has expired",
   },
+  TermsNotAccepted: {
+    status: 403,
+    code: "TERMS_NOT_ACCEPTED",
+    msg: "The terms of use were not accepted",
+  },
   DriveScopeMissing: {
     status: 403,
     code: "DRIVE_SCOPE_MISSING",

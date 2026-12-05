@@ -1,3 +1,4 @@
 allowBuilds:
+  core-js: false  # postinstall only prints a donation banner (via posthog-js)
   esbuild: true
   workerd: true

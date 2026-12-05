@@ -10,7 +10,15 @@
  * in these mails, so Elastic never sees what people save.
  */
 import { escapeHtml } from "../send-email";
-import { SITE_ORIGIN, SUPPORT_EMAIL } from "../../shared/urls";
+import { APP_URL, SITE_ORIGIN, SUPPORT_EMAIL } from "../../shared/urls";
+
+/** Where the account saves (decisions/0016). Never the repo name: Elastic would see it. */
+export type Destination = "gdrive" | "github";
+
+const WHERE: Record<Destination, { short: string; folder: string }> = {
+  gdrive: { short: "your Google Drive", folder: "the dearkarl folder on your Google Drive" },
+  github: { short: "your GitHub repo", folder: "the inbox folder of your GitHub repo" },
+};
 
 export interface EmailContent {
   subject: string;
@@ -85,16 +93,61 @@ ${foot}
 
 // ---------------------------------------------------------------- 1. Saved
 
-export function savedEmail(): EmailContent {
+export function savedEmail(dest: Destination = "gdrive"): EmailContent {
+  const w = WHERE[dest];
   return {
-    subject: "Saved to your Google Drive",
+    subject: `Saved to ${w.short}`,
     html: body(
       p("Hi,"),
-      p("I saved your email to the dearkarl folder on your Google Drive."),
+      p(`I saved your email to ${w.folder}.`),
       p("Karl"),
       footer("You get this after every saved email."),
     ),
   };
+}
+
+// ------------------------------------------------- 1a. First email saved
+
+/**
+ * The first save is the moment the product works, so it gets its own mail.
+ * What to do next depends on whether Claude can read the folder yet.
+ */
+export function firstSavedEmail(v: { claudeConnected: boolean; dest?: Destination }): EmailContent {
+  const next = v.claudeConnected
+    ? [
+        p("Now ask Claude about it. For example:"),
+        `<p style="margin:0 0 16px;padding:12px 16px;background:#f6f6f6;border-radius:6px">“What's in my latest DearKarl email?”</p>`,
+      ]
+    : [
+        p(
+          "One step left: connect DearKarl to Claude, so Claude can read what you save.",
+          `You can do it on ${link(APP_URL, "My account")}. It takes a minute.`,
+        ),
+      ];
+  return {
+    subject: "Congratulations, your first email is saved",
+    html: body(
+      p("Hi,"),
+      p(
+        "Congratulations, you saved your first email with DearKarl!",
+        `It's in ${WHERE[v.dest ?? "gdrive"].folder}.`,
+      ),
+      ...next,
+      p("Karl"),
+      footer("You get this once, after your first saved email."),
+    ),
+  };
+}
+
+/** Which confirmation a successful save gets. */
+export function savedConfirmation(v: {
+  first: boolean;
+  claudeConnected: boolean;
+  dest?: Destination;
+}): EmailContent {
+  return v.first
+    ? firstSavedEmail({ claudeConnected: v.claudeConnected, dest: v.dest })
+    : savedEmail(v.dest);
 }
 
 // ------------------------------------------------- 2. Sender not recognised
@@ -144,7 +197,21 @@ export function wrongAddressEmail(v: {
 
 // ---------------------------------------------------------- 4. Sign in again
 
-export function signInAgainEmail(): EmailContent {
+export function signInAgainEmail(dest: Destination = "gdrive"): EmailContent {
+  if (dest === "github")
+    return {
+      subject: "Please reconnect GitHub to DearKarl",
+      html: body(
+        p("Hi,"),
+        p(
+          "I couldn't save your email because I can no longer write to your GitHub repo. Nothing was saved.",
+          "This happens when the DearKarl app is removed from GitHub, or the repo is taken out of it.",
+        ),
+        p(`Connect GitHub again on ${link(APP_URL, "My account")}.`, "Then send the email once more."),
+        p("Karl"),
+        footer(ACCOUNT_WHY),
+      ),
+    };
   return {
     subject: "Please sign in to DearKarl again",
     html: body(
@@ -164,7 +231,21 @@ export function signInAgainEmail(): EmailContent {
 
 // ----------------------------------------------------------- 5. Could not save
 
-export function couldNotSaveEmail(): EmailContent {
+export function couldNotSaveEmail(dest: Destination = "gdrive"): EmailContent {
+  if (dest === "github")
+    return {
+      subject: "I couldn't save your email",
+      html: body(
+        p("Hi,"),
+        p("I couldn't save your email to your GitHub repo. Nothing was saved."),
+        p(
+          "GitHub may be having trouble right now. Send the email again in a while.",
+          `If it keeps happening, write to ${mailto(CONTACT)}.`,
+        ),
+        p("Karl"),
+        footer(ACCOUNT_WHY),
+      ),
+    };
   return {
     subject: "I couldn't save your email",
     html: body(
@@ -176,6 +257,70 @@ export function couldNotSaveEmail(): EmailContent {
       ),
       p("Karl"),
       footer(ACCOUNT_WHY),
+    ),
+  };
+}
+
+// --------------------------------------------------- 5a. Repo is public
+
+/** decisions/0016: Karl writes only to private repos, checked on every save. */
+export function repoPublicEmail(): EmailContent {
+  return {
+    subject: "I didn't save your email: your repo is public",
+    html: body(
+      p("Hi,"),
+      p(
+        "I didn't save your email, because the GitHub repo I save to is now public.",
+        "Anything I put there would be visible to everyone. Nothing was saved.",
+      ),
+      p(
+        `Make the repo private again, or pick a private one on ${link(APP_URL, "My account")}.`,
+        "Then send the email once more.",
+      ),
+      p("Karl"),
+      footer(ACCOUNT_WHY),
+    ),
+  };
+}
+
+// ------------------------------------------------------- 7. Account created
+
+/**
+ * No Karl address in here: it is the one thing that should not leak, and it
+ * changes whenever the user renames it. The account page always shows the
+ * current one.
+ */
+export function welcomeEmail(v: {
+  userEmail: string;
+  buildNotes: boolean;
+  dest?: Destination;
+}): EmailContent {
+  const user = escapeHtml(v.userEmail);
+  // Only those who left the box unticked hear about it, once, as a pointer to
+  // the switch. No yes-button in mail: consent is given on the account page.
+  const buildNotesLine = v.buildNotes
+    ? []
+    : [
+        p(
+          `If you'd like occasional build notes about what changes in DearKarl, you can turn them on in ${link(APP_URL, "My account")}.`,
+        ),
+      ];
+  return {
+    subject: "Your DearKarl account is ready",
+    html: body(
+      p("Hi,"),
+      p("Your DearKarl account is ready."),
+      p(
+        `Your Karl address is on ${link(APP_URL, "My account")}. It's always the current one there, also after you change it.`,
+      ),
+      p(
+        `Send or forward any email to that address from ${user}, and I'll save it to ${WHERE[v.dest ?? "gdrive"].folder}.`,
+        "Your AI can then read it from there.",
+      ),
+      ...buildNotesLine,
+      p(`Questions? Write to ${mailto(CONTACT)}.`),
+      p("Karl"),
+      footer("You got this because you created a DearKarl account."),
     ),
   };
 }
@@ -205,6 +350,9 @@ export function loginCodeEmail(v: { code: string; minutes: number }): EmailConte
 export const DIAG_PREFIX = "[DearKarl]";
 
 export const diagAuthRejectedSubject = `${DIAG_PREFIX} Rejected: sender authentication failed`;
+/** Tells the operator someone signed up; the address is in the subject for filters. */
+export const newAccountSubject = (email: string) => `${DIAG_PREFIX} New account: ${email}`;
+
 export const diagNoVerdictSubject = `${DIAG_PREFIX} Rejected: no Cloudflare authentication verdict`;
 
 /** `[DearKarl] Error: <first line of the message>`, kept short for filters. */

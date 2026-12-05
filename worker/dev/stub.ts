@@ -14,6 +14,13 @@
  */
 import emailHandler from "../api/email";
 import { readElasticCredentials } from "../send-email";
+import {
+  fakeGitHub,
+  gitHubDashboard,
+  gitHubStateFor,
+  setStubGitHubAppId,
+  stubGitHubPage,
+} from "./stubGitHub";
 
 type DriveItem = {
   id: string;
@@ -195,6 +202,9 @@ function install() {
     ) {
       return fakeGoogle(url, init);
     }
+    if (url.hostname === "api.github.com" || url.hostname === "github.com") {
+      return fakeGitHub(url, init);
+    }
     if (url.hostname === "api.elasticemail.com") {
       const body = JSON.parse(String(init?.body ?? "{}"));
       const html =
@@ -308,7 +318,8 @@ ${note ? `<p><b>${esc(note)}</b></p>` : ""}
 </form>
 
 <h2>Outbox (Elastic) — ${state.outbox.length}</h2>${outbox || "<p>Empty.</p>"}
-<h2>Drive</h2>${drives || "<p>Empty.</p>"}`,
+<h2>Drive</h2>${drives || "<p>Empty.</p>"}
+<h2>GitHub</h2>${gitHubDashboard()}`,
   );
 }
 
@@ -324,6 +335,7 @@ function stateFor(raw: string): Response {
       .filter((m) => m.to.toLowerCase() === email)
       .map(({ to, subject, html }) => ({ to, subject, html })),
     drive: files,
+    github: gitHubStateFor(email),
   });
 }
 
@@ -407,7 +419,12 @@ export async function handleStub(
     return onStubPath ? new Response("Not found", { status: 404 }) : null;
 
   install();
+  setStubGitHubAppId((env as { GITHUB_APP_ID?: string }).GITHUB_APP_ID);
   if (!onStubPath) return null;
+  if (url.pathname.startsWith("/api/stub/github/")) {
+    const res = await stubGitHubPage(request, url);
+    if (res) return res;
+  }
 
   const back = (note: string) =>
     Response.redirect(

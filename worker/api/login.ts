@@ -1,3 +1,4 @@
+import { Analytics, noAnalytics } from "../analytics";
 import { deleteAccountHandler, sessionHandler } from "./account";
 import GoogleToken from "../google/token";
 import { hasDriveScope } from "../google/scope";
@@ -16,12 +17,17 @@ import {
   isTokensRequest,
   isTokensRevokeRequest,
   isAddressRequest,
+  isBuildNotesRequest,
 } from "../../shared/api";
-import UsersDB, { UserTableRow } from "../db";
+import UsersDB, { BuildNotesDB, UserTableRow } from "../db";
+import { buildNotesHandler } from "./buildNotes";
+import { TERMS_VERSION } from "../../shared/legal";
 import { getPayload, getSid, getValidToken, getUniqueLogin } from "./utils";
 import ErrorResponse, { ApiErrors } from "./errors";
 import { tokenHandler } from "./tokens";
 import { addressHandler } from "./address";
+import { type GitHubAppConfig } from "../github/app";
+import { GitHubStore, providerOf } from "../storage";
 
 /** Session cookie lifetime when Google does not bound it: 30 days. */
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
@@ -47,10 +53,24 @@ function convertExpireToDate(expires_in: string) {
   return expiresTmp * 1000 + Date.now();
 }
 
+/** Who just signed up: their Google address, Karl local part, and build-notes choice. */
+export type NewAccount = {
+  email: string;
+  login: string;
+  buildNotes: boolean;
+  /** Where the account saves; Google sign-up = Drive. */
+  dest?: "gdrive" | "github";
+};
+
 export async function loginHandler(
   request: Request,
   secret: string,
   db: Env["DB"],
+  /** Called once per account, after its row is stored. Must not throw. */
+  onNewAccount?: (account: NewAccount) => void,
+  analytics: Analytics = noAnalytics,
+  /** The GitHub App, when this deployment has one (decisions/0016). */
+  github: GitHubAppConfig | null = null,
 ) {
   // Token routes must be handled before getPayload: reading the body here would
   // consume it, and tokenHandler needs to parse the POST body itself.
@@ -59,13 +79,16 @@ export async function loginHandler(
     return tokenHandler(request, db);
   }
   if (isAddressRequest(url)) {
-    return addressHandler(request, db);
+    return addressHandler(request, db, undefined, analytics);
+  }
+  if (isBuildNotesRequest(url)) {
+    return buildNotesHandler(request, db);
   }
   if (isSessionRequest(url)) {
-    return sessionHandler(request, db);
+    return sessionHandler(request, db, github !== null);
   }
   if (isAccountDeleteRequest(url)) {
-    return deleteAccountHandler(request, db, new GoogleToken(secret));
+    return deleteAccountHandler(request, db, new GoogleToken(secret), github);
   }
 
   const payload: RequestPayload | null = await getPayload(request);
@@ -116,8 +139,15 @@ export async function loginHandler(
       atob(jwtPayload.replace(/-/g, "+").replace(/_/g, "/")),
     );
     const usersDb = new UsersDB(db);
+    const buildNotes = payload.buildNotes === true;
 
     const user = (await usersDb.getUser(decoded.email)) as any;
+
+    // No account without the terms box (decisions 0013). The page will not
+    // send the user to Google unticked; this is the check that counts.
+    // Returning users accepted when they signed up, so it is not asked again.
+    if (user === null && payload.acceptedTerms !== true)
+      return new ErrorResponse(ApiErrors.TermsNotAccepted);
 
     // Existing users keep their login; new users get a unique one derived from
     // their email (re-rolled until it doesn't collide with a stored login).
@@ -143,9 +173,18 @@ export async function loginHandler(
       session_id: crypto.randomUUID(),
     };
 
+    const now = Date.now();
     if (user === null) {
+      userRow.user_id = crypto.randomUUID();
+      userRow.created_at = now;
+      userRow.terms_accepted_at = now;
+      userRow.terms_version = TERMS_VERSION;
       try {
         await usersDb.addUser(userRow);
+        if (buildNotes) await new BuildNotesDB(db).subscribe(userRow.email, "signup", now);
+        onNewAccount?.({ email: userRow.email, login, buildNotes });
+        analytics.account(userRow.email, "account_created", {});
+        analytics.account(userRow.email, "drive_connected", { reconnect: false });
       } catch (e) {
         // A parallel sign-in for the same new account won the insert (a
         // double-submitted callback). Join it instead of failing: keep the
@@ -158,6 +197,13 @@ export async function loginHandler(
       }
     } else {
       await usersDb.updateUserTokens(userRow);
+      analytics.account(userRow.email, "drive_connected", { reconnect: true });
+      // An account from before acceptance was stored, signing in through
+      // the sign-up screen: its tick is the first one we can record.
+      if (payload.acceptedTerms === true)
+        await usersDb.recordTermsAcceptance(userRow.email, TERMS_VERSION, now);
+      // A returning user who ticked the box on the sign-up screen asked too.
+      if (buildNotes) await new BuildNotesDB(db).subscribe(userRow.email, "signup", now);
     }
 
     // Google gives refresh_token_expires_in in seconds, and only while the
@@ -184,13 +230,30 @@ export async function loginHandler(
     if (!user) return new ErrorResponse(ApiErrors.NoUser);
 
     // Signed in either way; driveConnected says whether Karl can still
-    // save to their Drive (access revoked, expired, or the box unticked).
-    const accessToken = await getValidToken(user, client, usersDb);
+    // save to their storage (access revoked, expired, the box unticked, the
+    // App removed, no repo picked, or the repo made public).
+    const storage = providerOf(user);
+    let connected = false;
+    if (storage === "github") {
+      if (github && user.gh_installation_id && user.gh_repo_id) {
+        try {
+          await new GitHubStore(github, user.gh_installation_id, user.gh_repo_id).repoName();
+          connected = true;
+        } catch {
+          connected = false;
+        }
+      }
+    } else {
+      connected = (await getValidToken(user, client, usersDb)) !== null;
+    }
 
     let responsePayload: ActiveSession = {
       userEmail: user.email,
       karlEmail: user.login ?? "Invalid",
-      driveConnected: accessToken !== null,
+      driveConnected: connected,
+      storage,
+      githubRepo: user.gh_repo ?? null,
+      githubAvailable: github !== null,
     };
 
     return new Response(JSON.stringify(responsePayload), {
