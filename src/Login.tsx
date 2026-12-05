@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import GitHubIcon from "./GitHubIcon";
 import style from "./App.module.css";
 import { getGitHubAvailable, requestLoginCode, verifyLoginCode } from "./server";
 import { gitHubStartUrl } from "../shared/api";
@@ -125,6 +126,7 @@ export default function Login(): React.JSX.Element {
                     would drop the pending approval. */}
                 {githubAvailable && afterLogin() === "/app" && (
                   <a className="btn ghost" href={gitHubStartUrl({})}>
+                    <GitHubIcon />
                     Log in with GitHub
                   </a>
                 )}
