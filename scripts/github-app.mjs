@@ -46,7 +46,14 @@ function keychainSet(name, value) {
 function keychainGet(name) {
   const r = spawnSync("security", ["find-generic-password", "-a", name, "-s", SERVICE, "-w"], { encoding: "utf8" });
   if (r.status !== 0) throw new Error(`Keychain: ${name} not found — run "create" first`);
-  return r.stdout.replace(/\n$/, "");
+  const out = r.stdout.replace(/\n$/, "");
+  // `security -w` prints a value that contains a newline (the private key)
+  // as hex instead of text. Decode it, or the worker gets a hex string.
+  if (/^([0-9a-f]{2})+$/.test(out)) {
+    const text = Buffer.from(out, "hex").toString("utf8");
+    if (text.startsWith("-----BEGIN")) return text;
+  }
+  return out;
 }
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
