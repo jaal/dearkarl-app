@@ -64,6 +64,7 @@ export default function Base(props: BaseProps): React.JSX.Element {
           </p>
           <nav aria-label="Footer">
             <Link to="/blog">Blog</Link>
+            <Link to="/changelog">Changelog</Link>
             <Link to="/privacy">Privacy · Prywatność</Link>
             <Link to="/terms">Terms · Regulamin</Link>
             <a href={SITE.repo}>Source on GitHub</a>

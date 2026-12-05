@@ -4,6 +4,9 @@ import { CopyButton } from "./CopyButton";
 import { formatKarlAddress } from "./karlAddress";
 
 function Address(props: {
+  /** Where mail is saved (decisions/0016). Absent = Google Drive. */
+  storage?: "gdrive" | "github";
+  githubRepo?: string | null;
   karlEmail: string;
   userEmail: string;
   onNext: () => void;
@@ -28,8 +31,11 @@ function Address(props: {
 
         <p>
           Forward anything here. An article, a note you dictated on the way home,
-          a receipt. It shows up as a text file in your Drive folder within
-          seconds.
+          a receipt. It shows up as a text file in{" "}
+          {props.storage === "github"
+            ? "the inbox folder of your GitHub repo"
+            : "your Drive folder"}{" "}
+          within seconds.
         </p>
 
         <div className="warn">
@@ -48,7 +54,8 @@ function Address(props: {
           </p>
           <p className="small" style={{ marginBottom: 0 }}>
             That is the address you signed in with. Mail from anywhere else is
-            turned away before it reaches your Drive.
+            turned away before it reaches your{" "}
+            {props.storage === "github" ? "repo" : "Drive"}.
           </p>
         </div>
 

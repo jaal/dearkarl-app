@@ -3,6 +3,7 @@ import {
   ApiPaths,
   type ApiTokenCreated,
   type ApiTokenSummary,
+  type GitHubRepos,
   type LoginUrl,
   type ResponsePayloadProfile,
   isActiveSession,
@@ -13,6 +14,7 @@ import {
   isChangeAddressResponse,
   isResponsePayloadError,
   isResponsePayloadProfile,
+  isSessionStatus,
 } from "../shared/api";
 import { ApiErrors } from "../shared/errors";
 
@@ -56,6 +58,55 @@ export const getLoginUrl = async (): Promise<LoginUrl | null> => {
     return isLoginUrl(result) ? result : null;
   } catch {
     return null;
+  }
+};
+
+/** Whether this deployment offers GitHub sign-in; false when unsure. */
+export const getGitHubAvailable = async (): Promise<boolean> => {
+  try {
+    const body = await (await fetch(ApiPaths.session)).json();
+    return isSessionStatus(body) && body.githubAvailable === true;
+  } catch {
+    return false;
+  }
+};
+
+/** Private repos the user's GitHub installation covers, or null on failure. */
+export const listGitHubRepos = async (): Promise<GitHubRepos["repos"] | null> => {
+  try {
+    const response = await fetch(ApiPaths.githubRepos);
+    if (!response.ok) return null;
+    const body = (await response.json()) as GitHubRepos;
+    return Array.isArray(body?.repos) ? body.repos : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Save to this repo. Returns its name, or null when refused. */
+export const pickGitHubRepo = async (repoId: number): Promise<string | null> => {
+  try {
+    const response = await fetch(ApiPaths.githubRepo, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repoId }),
+    });
+    if (!response.ok) return null;
+    return ((await response.json()) as { repo?: string }).repo ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/** Back to Google Drive. "google" = Karl needs Google access first. */
+export const switchToDrive = async (): Promise<"ok" | "google" | "error"> => {
+  try {
+    const response = await fetch(ApiPaths.storageDrive, { method: "POST" });
+    if (!response.ok) return "error";
+    const body = (await response.json()) as { switched?: boolean; needsGoogle?: boolean };
+    return body.switched ? "ok" : body.needsGoogle ? "google" : "error";
+  } catch {
+    return "error";
   }
 };
 

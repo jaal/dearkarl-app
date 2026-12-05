@@ -16,7 +16,11 @@ export async function notifyNewAccount(
     console.error("ELASTIC_SECRET is missing or malformed");
     return;
   }
-  const mail = welcomeEmail({ userEmail: account.email, buildNotes: account.buildNotes });
+  const mail = welcomeEmail({
+    userEmail: account.email,
+    buildNotes: account.buildNotes,
+    dest: account.dest,
+  });
   try {
     await sendEmail(creds, { to: account.email, subject: mail.subject, text: mail.html });
   } catch (e: any) {

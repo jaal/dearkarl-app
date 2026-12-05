@@ -323,6 +323,9 @@
 .dk .postlist h2 a:hover { text-decoration: underline; }
 .dk .postlist p { margin: 0 0 .5em; color: var(--muted); }
 .dk .postlist .meta { margin: 0; }
+/* Changelog: the bullets inside an entry are plain, not more list rows. */
+.dk .postlist .changes { margin: .9em 0 0; padding-left: 1.2em; }
+.dk .postlist .changes li { padding: 0 0 .55em; border: 0; }
 .dk .post > header { margin-bottom: 26px; }
 .dk .answer { border: 1px solid var(--ink); padding: 20px 24px; margin: 0 0 34px; }
 .dk .answer .q { font-family: var(--head); text-transform: lowercase; letter-spacing: .12em; font-size: .78rem; color: var(--muted); margin: 0 0 .6em; }

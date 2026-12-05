@@ -1,40 +1,51 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import GoogleDrive, { DriveAuthError } from "../google/drive";
 import GoogleToken from "../google/token";
 import UsersDB, { UserTableRow } from "../db";
-import { getValidToken } from "../api/utils";
+import { type Store, StoreRefusedError, isStoreAuthError, openStore, providerOf } from "../storage";
 import { APP_URL, SITE_ORIGIN } from "../../shared/urls";
+import { Analytics, noAnalytics } from "../analytics";
 
-/** Thrown when the user's Drive token cannot be obtained/refreshed. */
+/** Thrown when Karl has no way into the user's storage: they must reconnect. */
 export class ReauthNeededError extends Error {
   constructor() {
-    super("Google Drive re-authorization required");
+    super("Storage re-authorization required");
     this.name = "ReauthNeededError";
   }
 }
 
-const REAUTH_MESSAGE =
-  "Google Drive re-authorization required. Log in at " +
-  `${APP_URL} to refresh your Google access, then retry.`;
+const REAUTH_MESSAGE = {
+  gdrive:
+    "Google Drive re-authorization required. Log in at " +
+    `${APP_URL} to refresh your Google access, then retry.`,
+  github:
+    "DearKarl can no longer read your GitHub repo. Connect GitHub again at " +
+    `${APP_URL}, then retry.`,
+};
+
+const WHERE = {
+  gdrive: { place: "DearKarl folder in Google Drive (the dearkarl folder)", label: "Drive" },
+  github: { place: "DearKarl GitHub repo (its inbox folder)", label: "GitHub" },
+};
 
 type Deps = {
   user: UserTableRow;
   client: GoogleToken;
   db: Env["DB"];
+  /** Worker env, for the GitHub App secrets. */
+  env?: unknown;
+  analytics?: Analytics;
 };
 
-function driveErrorResult(e: unknown) {
-  const isAuth = e instanceof DriveAuthError || e instanceof ReauthNeededError;
-  return {
-    isError: true,
-    content: [
-      {
-        type: "text" as const,
-        text: isAuth ? REAUTH_MESSAGE : `Drive error: ${(e as Error)?.message ?? e}`,
-      },
-    ],
-  };
+function storeErrorResult(e: unknown, provider: "gdrive" | "github") {
+  const isAuth = isStoreAuthError(e) || e instanceof ReauthNeededError;
+  const text = isAuth
+    ? REAUTH_MESSAGE[provider]
+    : e instanceof StoreRefusedError
+      ? "Your DearKarl GitHub repo is public, so DearKarl will not use it. Make it private, or pick a private repo at " +
+        `${APP_URL}.`
+      : `${WHERE[provider].label} error: ${(e as Error)?.message ?? e}`;
+  return { isError: true, content: [{ type: "text" as const, text }] };
 }
 
 /**
@@ -44,6 +55,17 @@ function driveErrorResult(e: unknown) {
  */
 export function createMcpServer(deps: Deps): McpServer {
   const { user, client, db } = deps;
+  const analytics = deps.analytics ?? noAnalytics;
+  const tool = (name: "list_files" | "read_file") => ({
+    ok: () => analytics.account(user.email, "mcp_call", { tool: name, outcome: "ok" }),
+    failed: (e: unknown) =>
+      analytics.account(user.email, "mcp_call", {
+        tool: name,
+        outcome: "error",
+        error_class:
+          isStoreAuthError(e) || e instanceof ReauthNeededError ? "drive_auth" : "drive_error",
+      }),
+  });
   const server = new McpServer({
     name: "dear-karl",
     title: "DearKarl",
@@ -53,17 +75,14 @@ export function createMcpServer(deps: Deps): McpServer {
     icons: [{ src: `${SITE_ORIGIN}/icon.png`, mimeType: "image/png", sizes: ["512x512"] }],
   });
 
-  /** Fresh GoogleDrive for this user, refreshing their access token if needed. */
-  async function drive(): Promise<GoogleDrive> {
-    const accessToken = await getValidToken(user, client, new UsersDB(db));
-    if (!accessToken) throw new ReauthNeededError();
-    return new GoogleDrive(accessToken);
-  }
+  const provider = providerOf(user);
+  const driveErrorResult = (e: unknown) => storeErrorResult(e, provider);
 
-  async function driveFolder(): Promise<{ drive: GoogleDrive; folderId: string }> {
-    const gdrive = await drive();
-    const folderId = await gdrive.getRootFolderId();
-    return { drive: gdrive, folderId };
+  /** This user's storage, refreshing their access token if needed. */
+  async function store(): Promise<Store> {
+    const s = await openStore(user, { env: deps.env, google: client, db: new UsersDB(db) });
+    if (!s) throw new ReauthNeededError();
+    return s;
   }
 
   server.registerTool(
@@ -71,8 +90,7 @@ export function createMcpServer(deps: Deps): McpServer {
     {
       title: "List Saved Files",
       description:
-        "List the files saved to the user's DearKarl folder in Google Drive " +
-        "(the dearkarl folder). Returns file metadata (id, name, mimeType, " +
+        `List the files saved to the user's ${WHERE[provider].place}. Returns file metadata (id, name, mimeType, ` +
         "size, modifiedTime) without contents. Use the returned file id or " +
         "name with read_file to get the contents.",
       inputSchema: z.object({}),
@@ -80,8 +98,8 @@ export function createMcpServer(deps: Deps): McpServer {
     },
     async () => {
       try {
-        const { drive: gdrive, folderId } = await driveFolder();
-        const files = await gdrive.listFiles(folderId);
+        const files = await (await store()).list();
+        tool("list_files").ok();
         return {
           content: [{ type: "text" as const, text: JSON.stringify(files, null, 2) }],
           // Object-shaped on purpose: the 2025 wire requires structuredContent
@@ -89,6 +107,7 @@ export function createMcpServer(deps: Deps): McpServer {
           structuredContent: { files },
         };
       } catch (e) {
+        tool("list_files").failed(e);
         return driveErrorResult(e);
       }
     },
@@ -99,8 +118,7 @@ export function createMcpServer(deps: Deps): McpServer {
     {
       title: "Read File Contents",
       description:
-        "Read the text contents of a file saved in the user's DearKarl " +
-        "Google Drive folder. Provide exactly one of fileId (the id returned " +
+        `Read the text contents of a file saved in the user's ${WHERE[provider].place}. Provide exactly one of fileId (the id returned ` +
         "by list_files) or name (the file name). Contents are capped at " +
         "256 KB.",
       inputSchema: z
@@ -129,12 +147,12 @@ export function createMcpServer(deps: Deps): McpServer {
       }
 
       try {
-        const { drive: gdrive, folderId } = await driveFolder();
+        const s = await store();
 
         let fileId = args.fileId;
         let meta: { id: string; name: string; mimeType: string } | null = null;
         if (args.name !== undefined) {
-          const files = await gdrive.listFiles(folderId);
+          const files = await s.list();
           const match = files.find(
             (f) => f.name.toLowerCase() === (args.name ?? "").toLowerCase(),
           );
@@ -160,8 +178,9 @@ export function createMcpServer(deps: Deps): McpServer {
           };
         }
 
-        const fileMeta = meta ?? (await gdrive.getFileMeta(fileId));
-        const { content, truncated } = await gdrive.getFileContent(fileId, fileMeta.mimeType);
+        const fileMeta = meta ?? (await s.meta(fileId));
+        const { content, truncated } = await s.read(fileId, fileMeta.mimeType);
+        tool("read_file").ok();
         return {
           content: [{ type: "text" as const, text: content }],
           structuredContent: {
@@ -173,6 +192,7 @@ export function createMcpServer(deps: Deps): McpServer {
           },
         };
       } catch (e) {
+        tool("read_file").failed(e);
         return driveErrorResult(e);
       }
     },

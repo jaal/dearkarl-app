@@ -1,4 +1,5 @@
 import loginHandler from "./api/login";
+import { glamaClaim } from "./glama";
 import emailHandler from "./api/email";
 import ErrorResponse, { ApiErrors } from "./api/errors";
 import { readElasticCredentials, sendDiagnosticEmail } from "./send-email";
@@ -12,6 +13,10 @@ import { handleStub, installStubForEmail } from "./dev/stub";
 import { emailLoginHandler, isEmailLoginPath } from "./api/emailLogin";
 import { driveFolderHandler } from "./api/driveFolder";
 import { notifyNewAccount } from "./api/welcome";
+import { Analytics } from "./analytics";
+import { gitHubHandler, isGitHubPath } from "./api/github";
+import { readGitHubApp } from "./github/app";
+import GoogleToken from "./google/token";
 
 // /k/* is the first-party path to PostHog's EU cloud (src/analytics.ts):
 // /k/static/* to the assets host (lazily loaded parts of posthog-js),
@@ -56,6 +61,7 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
   const stubbed = await handleStub(request, env);
   if (stubbed) return stubbed;
 
+  const analytics = new Analytics(env, (p) => ctx.waitUntil(p));
   const secret = env.GOOGLE_CLIENT_SECRET;
   if (!secret)
     return new Response(JSON.stringify({ error: "Missing secret" }), {
@@ -65,7 +71,17 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
   try {
     if (url.pathname === "/authorize") return await authorizeHandler(request, env);
     if (isEmailLoginPath(url)) {
-      return await emailLoginHandler(request, env);
+      return await emailLoginHandler(request, env, undefined, analytics);
+    }
+    const github = readGitHubApp(env);
+    if (isGitHubPath(url)) {
+      return await gitHubHandler(request, {
+        cfg: github,
+        db: env.DB,
+        google: new GoogleToken(secret),
+        onNewAccount: (account) => ctx.waitUntil(notifyNewAccount(env, account)),
+        analytics,
+      });
     }
     if (url.pathname === ApiPaths.driveFolder) {
       return await driveFolderHandler(request, secret, env.DB);
@@ -74,18 +90,30 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
       // Whoever deletes their account also cuts off every Claude connector.
       const sid = getSid(request);
       const user = sid ? await new UsersDB(env.DB).getUserBySid(sid) : null;
-      const res = await loginHandler(request, secret, env.DB);
-      if (res.ok && user) ctx.waitUntil(revokeAllGrants(env, user.email).catch(() => {}));
+      const res = await loginHandler(request, secret, env.DB, undefined, undefined, github);
+      if (res.ok && user) {
+        ctx.waitUntil(revokeAllGrants(env, user.email).catch(() => {}));
+        // Counted with no identifier, then everything keyed to the account
+        // is deleted in PostHog (decisions/0014).
+        analytics.anonymous("account_deleted", {});
+        analytics.deleteAccount(user.email);
+      }
       return res;
     }
     // A new account gets a welcome mail, and the operator a heads-up.
     // waitUntil keeps the sign-in response from waiting on Elastic.
-    return loginHandler(request, secret, env.DB, (account) =>
-      ctx.waitUntil(notifyNewAccount(env, account)),
+    return await loginHandler(
+      request,
+      secret,
+      env.DB,
+      (account) => ctx.waitUntil(notifyNewAccount(env, account)),
+      analytics,
+      github,
     );
   } catch (error) {
     // Name and message only: a request body or address must never reach the logs.
     console.error("handler failed:", (error as Error)?.name, (error as Error)?.message?.slice(0, 200));
+    analytics.anonymous("server_error", { error_class: "unknown", route: "app" });
     return new ErrorResponse(ApiErrors.InternalError);
   }
 }
@@ -96,6 +124,8 @@ export default {
   // else to appFetch.
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     installStubForEmail(env); // the stub's fake Google, for /mcp on localhost
+    const claim = glamaClaim(request);
+    if (claim) return claim;
     const origin = new URL(request.url).origin;
     return oauthProvider(origin, { mcp: mcpHandler, app: appFetch }).fetch(request, env, ctx);
   },
@@ -113,8 +143,10 @@ export default {
 
     // waitUntil() returns immediately, so a try/catch around it would never
     // see a rejection — the handler has to catch on the promise itself.
+    const analytics = new Analytics(env, (p) => ctx.waitUntil(p));
     ctx.waitUntil(
-      emailHandler(env, message, creds).catch((error) => {
+      emailHandler(env, message, creds, analytics).catch((error) => {
+        analytics.anonymous("server_error", { error_class: "unknown", route: "email" });
         const detail = error?.message ?? String(error);
         return sendDiagnosticEmail(
           creds,
