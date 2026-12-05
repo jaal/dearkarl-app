@@ -42,7 +42,7 @@ export function ServiceStatistics() {
           Don't send service statistics about my account.
           <span className="optin-d">
             Our server stops telling PostHog the steps of your account, like a
-            mail saved or Claude reading your folder, and asks it to delete
+            mail saved or Claude reading your files, and asks it to delete
             what was already sent.{" "}
             <a href="/privacy#en-9">What these are (privacy notice §9)</a>
           </span>

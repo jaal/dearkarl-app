@@ -1,4 +1,5 @@
 import loginHandler from "./api/login";
+import { glamaClaim } from "./glama";
 import emailHandler from "./api/email";
 import ErrorResponse, { ApiErrors } from "./api/errors";
 import { readElasticCredentials, sendDiagnosticEmail } from "./send-email";
@@ -123,6 +124,8 @@ export default {
   // else to appFetch.
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     installStubForEmail(env); // the stub's fake Google, for /mcp on localhost
+    const claim = glamaClaim(request);
+    if (claim) return claim;
     const origin = new URL(request.url).origin;
     return oauthProvider(origin, { mcp: mcpHandler, app: appFetch }).fetch(request, env, ctx);
   },

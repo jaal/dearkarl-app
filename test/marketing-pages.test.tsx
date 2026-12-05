@@ -7,6 +7,7 @@ import BlogPost from "../src/marketing/BlogPost";
 import Privacy from "../src/marketing/Privacy";
 import Terms from "../src/marketing/Terms";
 import NotFound from "../src/marketing/NotFound";
+import Changelog from "../src/marketing/Changelog";
 import { resetSignedIn } from "../src/marketing/useSignedIn";
 
 // No vitest globals here, so Testing Library cannot unmount on its own; without
@@ -14,6 +15,18 @@ import { resetSignedIn } from "../src/marketing/useSignedIn";
 afterEach(cleanup);
 
 describe("marketing pages", () => {
+  it("lists the changelog newest first, with dates", () => {
+    render(
+      <MemoryRouter>
+        <Changelog />
+      </MemoryRouter>,
+    );
+    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(titles).toEqual(["Sign in with GitHub, and save to a private repo", "dearkarl opens"]);
+    expect(screen.getByText("5 December 2026").getAttribute("datetime")).toBe("2026-12-05");
+    expect(screen.getByText("28 November 2026").getAttribute("datetime")).toBe("2026-11-28");
+  });
+
   it("renders the home hero, with no waiting list", () => {
     render(
       <MemoryRouter>

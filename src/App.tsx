@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import GitHubIcon from "./GitHubIcon";
 import { Steps } from "./Steps";
 import style from "./App.module.css";
 import {
@@ -529,13 +530,14 @@ function App(props: {
                   </button>
                   {githubAvailable && (
                     <button
-                      className={acceptedTerms ? "btn ghost" : "btn ghost is-off"}
+                      className={acceptedTerms ? "btn" : "btn is-off"}
                       onClick={signUpGitHub}
                       disabled={busy}
                       aria-disabled={!acceptedTerms}
                       aria-describedby={acceptedTerms ? undefined : "terms-tip"}
                       style={{ marginLeft: 8 }}
                     >
+                      <GitHubIcon />
                       Continue with GitHub
                     </button>
                   )}
