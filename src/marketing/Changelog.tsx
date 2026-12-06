@@ -9,7 +9,7 @@ import { SITE, refs } from "./site";
 // Versions: a new minor for a new capability, a patch for a fix or hardening.
 type Entry = { version: string; date: string; label: string; title: string; items: React.ReactNode[] };
 
-const ENTRIES: Entry[] = [
+export const ENTRIES: Entry[] = [
   {
     version: "1.2.1",
     date: "2026-12-06",

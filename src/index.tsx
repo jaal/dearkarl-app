@@ -10,6 +10,7 @@ import "./marketing/paper.css";
 import { marketingRoutes } from "./marketing/routes.tsx";
 import Login from "./Login.tsx";
 import Consent from "./Consent.tsx";
+import ScrollToTop from "./ScrollToTop.tsx";
 
 // The hosted signup/account flow (the current app) lives at /app. The marketing
 // site (ported from dearkarl.com) is the root. The OAuth callback returns to
@@ -37,6 +38,7 @@ const tree = (
   <StrictMode>
     <AppProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <Routes>
           <Route path="/app" element={<AppShell />} />
           {/* Linked from the "Please sign in to DearKarl again" mail. */}
