@@ -22,8 +22,17 @@ describe("marketing pages", () => {
       </MemoryRouter>,
     );
     const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(titles).toEqual(["Sign in with GitHub, and save to a private repo", "dearkarl opens"]);
-    expect(screen.getByText("5 December 2026").getAttribute("datetime")).toBe("2026-12-05");
+    expect(titles).toEqual([
+      "Hidden text stays out of your files",
+      "Turn off service statistics",
+      "Sign in with GitHub, and save to a private repo",
+      "dearkarl opens",
+    ]);
+    expect(screen.getByText("v1.2.1")).toBeTruthy();
+    expect(screen.getByText("v1.2.0")).toBeTruthy();
+    expect(screen.getByText("v1.0.0")).toBeTruthy();
+    expect(screen.getByText("6 December 2026").getAttribute("datetime")).toBe("2026-12-06");
+    for (const t of screen.getAllByText("5 December 2026")) expect(t.getAttribute("datetime")).toBe("2026-12-05");
     expect(screen.getByText("28 November 2026").getAttribute("datetime")).toBe("2026-11-28");
   });
 

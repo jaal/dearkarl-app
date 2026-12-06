@@ -6,10 +6,53 @@ import { SITE, refs } from "./site";
 
 // What changed in the hosted service, newest first. One entry per release
 // that a user would notice; the Terms and privacy notice keep their own dates.
-type Entry = { date: string; label: string; title: string; items: React.ReactNode[] };
+// Versions: a new minor for a new capability, a patch for a fix or hardening.
+type Entry = { version: string; date: string; label: string; title: string; items: React.ReactNode[] };
 
 const ENTRIES: Entry[] = [
   {
+    version: "1.2.1",
+    date: "2026-12-06",
+    label: "6 December 2026",
+    title: "Hidden text stays out of your files",
+    items: [
+      <>
+        <b>Text you can't see is dropped.</b> When Karl turns a mail into markdown, he now leaves out anything
+        your mail client never shows you: hidden elements, and text made invisible with styles such as{" "}
+        <code>display:none</code> or a zero font size. Hidden text is the easiest place to tuck instructions
+        for the AI that reads the file.
+      </>,
+      <>
+        <b>Invisible characters are removed</b> from the text and the subject: zero-width characters,
+        direction overrides, and Unicode tag characters, which can spell out whole hidden sentences. Emoji
+        and right-to-left text are not affected.
+      </>,
+      <>
+        <b>Not caught yet:</b> white text on a white background, and text hidden through a stylesheet in the
+        mail rather than on the element itself. Whatever reaches the file is still only text for Claude to
+        read: the tools can't send, change or delete anything.
+      </>,
+    ],
+  },
+  {
+    version: "1.2.0",
+    date: "2026-12-05",
+    label: "5 December 2026",
+    title: "Turn off service statistics",
+    items: [
+      <>
+        <b>One checkbox on your account page.</b> Tick <em>Don't send service statistics about my account</em>{" "}
+        and our server stops telling PostHog the steps of your account, such as a mail saved or Claude reading
+        your folder. We also ask PostHog to delete the events already sent. Untick it to start them again.
+      </>,
+      <>
+        <b>Updated <Link to="/privacy">privacy notice</Link>.</b> §9 and §11 now say how to object with the
+        switch; writing to <a href={`mailto:${SITE.contact}`}>{SITE.contact}</a> still works too.
+      </>,
+    ],
+  },
+  {
+    version: "1.1.0",
     date: "2026-12-05",
     label: "5 December 2026",
     title: "Sign in with GitHub, and save to a private repo",
@@ -39,6 +82,7 @@ const ENTRIES: Entry[] = [
     ],
   },
   {
+    version: "1.0.0",
     date: "2026-11-28",
     label: "28 November 2026",
     title: "dearkarl opens",
@@ -100,10 +144,11 @@ export default function Changelog(): React.JSX.Element {
       <p className="lede">{description}</p>
       <ol className="postlist">
         {ENTRIES.map((e) => (
-          <li key={e.date} id={e.date}>
+          <li key={e.version} id={`v${e.version}`}>
             <article>
               <h2>{e.title}</h2>
               <p className="meta">
+                <span>v{e.version}</span>
                 <time dateTime={e.date}>{e.label}</time>
               </p>
               <ul className="changes">
