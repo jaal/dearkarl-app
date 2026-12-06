@@ -92,13 +92,43 @@ export function createMcpServer(deps: Deps): McpServer {
       description:
         `List the files saved to the user's ${WHERE[provider].place}. Returns file metadata (id, name, mimeType, ` +
         "size, modifiedTime) without contents. Use the returned file id or " +
-        "name with read_file to get the contents.",
-      inputSchema: z.object({}),
+        "name with read_file to get the contents. To see only what arrived since an " +
+        "earlier check, pass `since`: the newest modifiedTime you saw then. Files at " +
+        "exactly that time are included again, so skip ids you have already read.",
+      inputSchema: z.object({
+        since: z
+          .string()
+          .optional()
+          .describe(
+            "ISO 8601 timestamp, e.g. 2026-12-06T15:00:00Z. Only files modified at or after it are listed.",
+          ),
+      }),
       annotations: { readOnlyHint: true },
     },
-    async () => {
+    async (args) => {
+      // Checked here, not in the schema: a bad value should come back as a
+      // message the model can act on, not a protocol error.
+      const since = args?.since === undefined ? undefined : Date.parse(args.since);
+      if (since !== undefined && Number.isNaN(since)) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text" as const,
+              text: "since must be an ISO 8601 timestamp, such as 2026-12-06T15:00:00Z.",
+            },
+          ],
+        };
+      }
       try {
-        const files = await (await store()).list();
+        const all = await (await store()).list();
+        // >= rather than >: two mails can share a timestamp (GitHub file names
+        // carry whole seconds), and a repeat is cheaper than a lost mail. A
+        // file with no known time is always listed, for the same reason.
+        const files =
+          since === undefined
+            ? all
+            : all.filter((f) => f.modifiedTime === null || Date.parse(f.modifiedTime) >= since);
         tool("list_files").ok();
         return {
           content: [{ type: "text" as const, text: JSON.stringify(files, null, 2) }],
