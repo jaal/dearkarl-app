@@ -1,4 +1,5 @@
 import React from "react";
+import { APP_VERSION } from "./version";
 import { Link } from "react-router-dom";
 import { SITE, OPERATOR } from "./site";
 import useSignedIn from "./useSignedIn";
@@ -61,6 +62,8 @@ export default function Base(props: BaseProps): React.JSX.Element {
             <br />© 2026 DearKarl - Email anything to your AI privately. All
             rights reserved.
             <br />Made with ❤️ in Wrocław &amp; Zagościniec, Poland 🇵🇱
+            <br />
+            <Link to={`/changelog#v${APP_VERSION}`}>Version {APP_VERSION}</Link>
           </p>
           <nav aria-label="Footer">
             <Link to="/blog">Blog</Link>
