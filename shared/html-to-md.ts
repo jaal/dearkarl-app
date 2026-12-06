@@ -266,6 +266,71 @@ function buildTree(tokens: Token[]): RootNode {
 }
 
 // ---------------------------------------------------------------------------
+// Hidden content
+// ---------------------------------------------------------------------------
+
+/**
+ * Text a mail client never shows the reader can still reach the model that
+ * reads the file, which makes it the easiest place to hide instructions
+ * (indirect prompt injection). So what is hidden from the reader is dropped:
+ * the `hidden` attribute, and inline styles that hide an element outright.
+ * Colour tricks (white on white) are not detected.
+ */
+function isHidden(el: ElementNode): boolean {
+  if ("hidden" in el.attrs) return true;
+  const style = (el.attrs.style || "").toLowerCase().replace(/\s+/g, "");
+  if (!style) return false;
+  if (/(^|;)display:none(!important)?(;|$)/.test(style)) return true;
+  if (/(^|;)visibility:hidden(!important)?(;|$)/.test(style)) return true;
+  if (/(^|;)opacity:0(\.0+)?(!important)?(;|$)/.test(style)) return true;
+  if (/(^|;)mso-hide:all(!important)?(;|$)/.test(style)) return true;
+  const collapsed = /(^|;)(max-)?height:0(px)?(!important)?(;|$)/.test(style);
+  if (collapsed && /(^|;)overflow:hidden(!important)?(;|$)/.test(style)) return true;
+  // font-size:0 is also a layout trick on wrappers whose children set their
+  // own size, so it only hides when nothing inside sets a font size again.
+  if (/(^|;)font-size:0(px|pt|em|rem|%)?(!important)?(;|$)/.test(style)) {
+    return !setsFontSize(el.children);
+  }
+  return false;
+}
+
+function setsFontSize(nodes: HtmlNode[]): boolean {
+  return nodes.some(
+    (n) =>
+      n.type === "element" &&
+      (/font-size/i.test(n.attrs.style || "") || "size" in n.attrs || setsFontSize(n.children)),
+  );
+}
+
+/** Remove hidden elements, and everything inside them, from the tree. */
+function pruneHidden(nodes: HtmlNode[]): HtmlNode[] {
+  const kept: HtmlNode[] = [];
+  for (const n of nodes) {
+    if (n.type === "element") {
+      if (isHidden(n)) continue;
+      n.children = pruneHidden(n.children);
+    }
+    kept.push(n);
+  }
+  return kept;
+}
+
+/**
+ * Characters that render as nothing but still reach the model: zero-width
+ * spaces and joiners used as separators, word joiners, the BOM, bidi
+ * overrides and isolates ("Trojan Source"), and Unicode tag characters, which
+ * can spell out whole hidden ASCII sentences. Kept on purpose: U+200C/U+200D
+ * (needed by emoji sequences and several scripts) and U+200E/U+200F (plain
+ * direction marks in right-to-left text).
+ */
+const INVISIBLE = /[\u200B\u2060-\u2064\u180E\uFEFF\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]/gu;
+
+/** Drop invisible characters from text that will be saved for the model. */
+export function stripInvisible(text: string): string {
+  return text.replace(INVISIBLE, "");
+}
+
+// ---------------------------------------------------------------------------
 // Entity decoding
 // ---------------------------------------------------------------------------
 
@@ -694,9 +759,10 @@ export function htmlToMarkdown(
   };
 
   const source = String(html ?? "");
-  const stripped = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
-  const tree = buildTree(tokenize(stripped));
-  const output = renderBlocks(tree.children, ctx).trim();
+  const tree = buildTree(tokenize(source));
+  tree.children = pruneHidden(tree.children);
+  // After rendering, so characters written as entities (&#8203;) go too.
+  const output = stripInvisible(renderBlocks(tree.children, ctx)).trim();
   return output ? output + "\n" : "";
 }
 

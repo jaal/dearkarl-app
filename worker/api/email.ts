@@ -18,7 +18,7 @@ import {
 } from "./messages";
 import GoogleToken from "../google/token";
 import { StoreRefusedError, isStoreAuthError, openStore, providerOf } from "../storage";
-import { htmlToMarkdown } from "../../shared/html-to-md";
+import { htmlToMarkdown, stripInvisible } from "../../shared/html-to-md";
 import { cloudflareVerdict, explicitlyFailed, provenSenders } from "./senderCheck";
 import { Analytics, ErrorClass, noAnalytics, sizeBucket } from "../analytics";
 import type { StorageProvider } from "../storage";
@@ -108,8 +108,8 @@ export async function emailHandler(
   try {
     first = !(await store.hasFiles().catch(() => true));
     await store.save({
-      subject: email.subject,
-      markdown: email.html ? htmlToMarkdown(email.html) : (email.text ?? "NONE"),
+      subject: email.subject === undefined ? undefined : stripInvisible(email.subject),
+      markdown: email.html ? htmlToMarkdown(email.html) : stripInvisible(email.text ?? "NONE"),
       receivedAt: new Date(),
     });
   } catch (e: unknown) {
