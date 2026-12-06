@@ -11,7 +11,7 @@ type Entry = { version: string; date: string; label: string; title: string; item
 
 const ENTRIES: Entry[] = [
   {
-    version: "1.1.1",
+    version: "1.2.1",
     date: "2026-12-06",
     label: "6 December 2026",
     title: "Hidden text stays out of your files",
@@ -31,6 +31,23 @@ const ENTRIES: Entry[] = [
         <b>Not caught yet:</b> white text on a white background, and text hidden through a stylesheet in the
         mail rather than on the element itself. Whatever reaches the file is still only text for Claude to
         read: the tools can't send, change or delete anything.
+      </>,
+    ],
+  },
+  {
+    version: "1.2.0",
+    date: "2026-12-05",
+    label: "5 December 2026",
+    title: "Turn off service statistics",
+    items: [
+      <>
+        <b>One checkbox on your account page.</b> Tick <em>Don't send service statistics about my account</em>{" "}
+        and our server stops telling PostHog the steps of your account, such as a mail saved or Claude reading
+        your folder. We also ask PostHog to delete the events already sent. Untick it to start them again.
+      </>,
+      <>
+        <b>Updated <Link to="/privacy">privacy notice</Link>.</b> §9 and §11 now say how to object with the
+        switch; writing to <a href={`mailto:${SITE.contact}`}>{SITE.contact}</a> still works too.
       </>,
     ],
   },
