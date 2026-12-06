@@ -11,6 +11,23 @@ type Entry = { version: string; date: string; label: string; title: string; item
 
 export const ENTRIES: Entry[] = [
   {
+    version: "1.2.2",
+    date: "2026-12-06",
+    label: "6 December 2026",
+    title: "Ask Claude what's new since last time",
+    items: [
+      <>
+        <b><code>list_files</code> takes an optional <code>since</code>.</b> Give it a time, such as the newest
+        file Claude saw last session, and it lists only what arrived from then on. Nothing is marked as read on
+        our side: Claude, or your own hook, keeps track of where it stopped.
+      </>,
+      <>
+        <b>Nothing gets lost at the edges.</b> A file saved at exactly that time is listed again, and so is any
+        file without a known time; Claude skips the ones it has already read.
+      </>,
+    ],
+  },
+  {
     version: "1.2.1",
     date: "2026-12-06",
     label: "6 December 2026",

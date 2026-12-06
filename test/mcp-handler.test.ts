@@ -161,6 +161,38 @@ describe("list_files", () => {
     expect(result.isError).toBeFalsy();
   });
 
+  it("with since, lists only files at or after it, and keeps files with no time", async () => {
+    const f = (id: string, modifiedTime: string | null) => ({
+      id, name: `${id}.md`, mimeType: "text/markdown", size: 1, modifiedTime,
+    });
+    mocks.listFiles.mockResolvedValue([
+      f("old", "2026-12-06T09:00:00Z"),
+      f("same", "2026-12-06T10:00:00Z"),
+      f("new", "2026-12-06T11:00:00.500Z"),
+      f("untimed", null),
+    ]);
+
+    const result = await callTool("list_files", { since: "2026-12-06T10:00:00Z" });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.files.map((x: { id: string }) => x.id)).toEqual(["same", "new", "untimed"]);
+  });
+
+  it("without since, lists everything", async () => {
+    mocks.listFiles.mockResolvedValue([
+      { id: "a", name: "a.md", mimeType: "text/markdown", size: 1, modifiedTime: "2020-01-01T00:00:00Z" },
+    ]);
+    const result = await callTool("list_files", {});
+    expect(result.structuredContent.files).toHaveLength(1);
+  });
+
+  it("rejects a since that is not a timestamp, without touching storage", async () => {
+    const result = await callTool("list_files", { since: "yesterday" });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("ISO 8601");
+    expect(mocks.listFiles).not.toHaveBeenCalled();
+  });
+
   it("reports re-auth needed when the Drive token cannot be refreshed", async () => {
     mocks.checkGoogleTokenValidity.mockResolvedValue({ valid: false });
     mocks.refreshAccessToken.mockRejectedValue(new Error("refresh failed"));
