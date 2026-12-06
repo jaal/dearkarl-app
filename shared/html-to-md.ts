@@ -319,15 +319,19 @@ function pruneHidden(nodes: HtmlNode[]): HtmlNode[] {
  * Characters that render as nothing but still reach the model: zero-width
  * spaces and joiners used as separators, word joiners, the BOM, bidi
  * overrides and isolates ("Trojan Source"), and Unicode tag characters, which
- * can spell out whole hidden ASCII sentences. Kept on purpose: U+200C/U+200D
- * (needed by emoji sequences and several scripts) and U+200E/U+200F (plain
- * direction marks in right-to-left text).
+ * can spell out whole hidden ASCII sentences ("ASCII smuggling"). Kept on
+ * purpose: U+200C/U+200D (needed by emoji sequences and several scripts),
+ * U+200E/U+200F (plain direction marks in right-to-left text), and tag
+ * characters only inside a subdivision flag: U+1F3F4, then lowercase letters
+ * and digits as tags, then CANCEL TAG (the England, Scotland and Wales flags).
  */
-const INVISIBLE = /[\u200B\u2060-\u2064\u180E\uFEFF\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]/gu;
+const FLAG = "\\u{1F3F4}[\\u{E0030}-\\u{E0039}\\u{E0061}-\\u{E007A}]{1,7}\\u{E007F}";
+const HIDDEN = "[\\u200B\\u2060-\\u2064\\u180E\\uFEFF\\u202A-\\u202E\\u2066-\\u2069\\u{E0000}-\\u{E007F}]";
+const INVISIBLE = new RegExp(`(${FLAG})|${HIDDEN}`, "gu");
 
 /** Drop invisible characters from text that will be saved for the model. */
 export function stripInvisible(text: string): string {
-  return text.replace(INVISIBLE, "");
+  return text.replace(INVISIBLE, (_m, flag?: string) => flag ?? "");
 }
 
 // ---------------------------------------------------------------------------
