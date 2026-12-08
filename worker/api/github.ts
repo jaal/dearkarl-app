@@ -11,7 +11,7 @@
  *   POST /api/github/repo    {repoId}: write to this one
  *   POST /api/storage/drive  go back to Google Drive
  *
- * The user token from the code is used for three reads (emails,
+ * The user token from the code is used for a few reads (emails, user id,
  * installations) and then revoked; it is never stored.
  */
 import UsersDB, { BuildNotesDB, type UserTableRow } from "../db";
@@ -23,7 +23,7 @@ import {
   installationRepos,
   primaryVerifiedEmail,
   revokeUserToken,
-  userInstallationIds,
+  ownInstallationIds,
 } from "../github/app";
 import { TERMS_VERSION } from "../../shared/legal";
 import { ApiPaths, type GitHubRepoChoice } from "../../shared/api";
@@ -202,9 +202,10 @@ async function callback(
       await usersDb.setSession(email, sessionId);
     }
 
-    // Which installation? Only one this GitHub user can reach: an id in the
-    // URL alone proves nothing, anyone can type one.
-    const reachable = await userInstallationIds(cfg, userToken);
+    // Which installation? Only one on this GitHub user's own account: an id
+    // in the URL alone proves nothing, anyone can type one, and an installation
+    // the user merely reaches as a collaborator belongs to someone else.
+    const reachable = await ownInstallationIds(cfg, userToken);
     const fromUrl = Number(url.searchParams.get("installation_id"));
     const installationId = reachable.includes(fromUrl)
       ? fromUrl

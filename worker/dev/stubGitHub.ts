@@ -15,6 +15,7 @@
 type Repo = { id: number; full_name: string; private: boolean };
 type GhAccount = {
   verified: boolean;
+  userId: number;
   installationId: number | null;
   repos: Repo[];
   files: Map<string, string>; // path in the first repo → content
@@ -35,7 +36,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 function account(email: string): GhAccount {
   let a = gh.accounts.get(email);
   if (!a) {
-    a = { verified: true, installationId: null, repos: [], files: new Map() };
+    a = { verified: true, userId: gh.nextId++, installationId: null, repos: [], files: new Map() };
     gh.accounts.set(email, a);
   }
   return a;
@@ -73,13 +74,16 @@ export async function fakeGitHub(url: URL, init?: RequestInit): Promise<Response
   }
   if (path.startsWith("/applications/") && method === "DELETE") return new Response(null, { status: 204 });
 
-  if (path === "/user/emails" || path === "/user/installations") {
+  if (path === "/user/emails" || path === "/user/installations" || path === "/user") {
     const email = userEmail(init);
     if (!email) return json({ message: "Bad credentials" }, 401);
     const a = account(email);
     if (path === "/user/emails") return json([{ email, primary: true, verified: a.verified }]);
+    if (path === "/user") return json({ id: a.userId });
     return json({
-      installations: a.installationId ? [{ id: a.installationId, app_id: Number(gh.appId) }] : [],
+      installations: a.installationId
+        ? [{ id: a.installationId, app_id: Number(gh.appId), account: { id: a.userId, type: "User" } }]
+        : [],
     });
   }
 
