@@ -11,6 +11,29 @@ type Entry = { version: string; date: string; label: string; title: string; item
 
 export const ENTRIES: Entry[] = [
   {
+    version: "1.2.3",
+    date: "2026-12-08",
+    label: "8 December 2026",
+    title: "GitHub saves only to your own account",
+    items: [
+      <>
+        <b>Fixed: a collaborator could pick someone else's repo.</b> If you were a collaborator on a repo of
+        another GitHub account that had installed the DearKarl App, signing up with GitHub could attach your
+        DearKarl account to that installation and let you pick one of its private repos. Now we only use an
+        installation on your own GitHub account; otherwise we send you to install the App there.
+      </>,
+      <>
+        <b>What it touched:</b> one account, on 7 December, attached to an installation of our own. One test
+        mail was saved into that repo and nothing was read from it. The account has been detached and its
+        owner told.
+      </>,
+      <>
+        <b>Installations on a GitHub organisation</b> aren't accepted for now; install the App on your
+        personal account.
+      </>,
+    ],
+  },
+  {
     version: "1.2.2",
     date: "2026-12-06",
     label: "6 December 2026",
