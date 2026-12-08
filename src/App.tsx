@@ -582,13 +582,13 @@ function App(props: {
                 />
                 <span className="optin-t">
                   I accept the{" "}
-                  <a href="/terms" target="_blank" rel="noopener">
+                  <a href="/terms#en" target="_blank" rel="noopener">
                     Terms of use
                   </a>
                   . <span className="optin-req">Required</span>
                   <span className="optin-d">
                     How we handle your data is in the{" "}
-                    <a href="/privacy" target="_blank" rel="noopener">
+                    <a href="/privacy#en" target="_blank" rel="noopener">
                       Privacy notice
                     </a>
                     .
