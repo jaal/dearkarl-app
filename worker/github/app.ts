@@ -216,12 +216,34 @@ export async function primaryVerifiedEmail(userToken: string): Promise<string | 
   return primary ? primary.email.trim().toLowerCase() : null;
 }
 
-/** Installations of our App that this user can reach: the check on a returned installation_id. */
-export async function userInstallationIds(cfg: GitHubAppConfig, userToken: string): Promise<number[]> {
+/**
+ * Installations of our App on this user's own GitHub account: the check on a
+ * returned installation_id, and the only ones we ever save to.
+ *
+ * `GET /user/installations` alone is not enough: it lists every installation
+ * the user can reach, and a collaborator on one repo of someone else's account
+ * reaches that account's installation. Our installation token then lists all
+ * of that account's repos, not just the ones the collaborator may see. So keep
+ * only installations whose account is the signed-in user.
+ */
+export async function ownInstallationIds(cfg: GitHubAppConfig, userToken: string): Promise<number[]> {
+  const me = await fetch(`${GITHUB_API}/user`, { headers: ghHeaders(userToken) });
+  if (!me.ok) throw await ghError(me, "user");
+  const { id: userId } = (await me.json()) as { id: number };
   const res = await fetch(`${GITHUB_API}/user/installations?per_page=100`, { headers: ghHeaders(userToken) });
   if (!res.ok) throw await ghError(res, "user installations");
-  const data = (await res.json()) as { installations?: Array<{ id: number; app_id: number }> };
-  return (data.installations ?? []).filter((i) => String(i.app_id) === cfg.appId).map((i) => i.id);
+  const data = (await res.json()) as {
+    installations?: Array<{ id: number; app_id: number; account?: { id: number; type: string } | null }>;
+  };
+  return (data.installations ?? [])
+    .filter(
+      (i) =>
+        String(i.app_id) === cfg.appId &&
+        i.account?.type === "User" &&
+        typeof userId === "number" &&
+        i.account.id === userId,
+    )
+    .map((i) => i.id);
 }
 
 /** Best effort: the user token has done its job and is not kept. */

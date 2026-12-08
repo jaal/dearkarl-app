@@ -228,15 +228,27 @@ function callbackReq(q: Record<string, string>, cookie: string) {
 function gitHub(opts: {
   emails?: Array<{ email: string; primary: boolean; verified: boolean }>;
   installations?: number[];
+  /** Installations on someone else's account that this user reaches as a collaborator. */
+  othersInstallations?: number[];
   repos?: typeof REPO[];
 }) {
   const emails = opts.emails ?? [{ email: "ann@example.com", primary: true, verified: true }];
   return stubFetch(
     (url) => (url.pathname === "/login/oauth/access_token" ? json({ access_token: "user-token" }) : undefined),
     (url) => (url.pathname === "/user/emails" ? json(emails) : undefined),
+    (url) => (url.pathname === "/user" ? json({ id: 501 }) : undefined),
     (url) =>
       url.pathname === "/user/installations"
-        ? json({ installations: (opts.installations ?? [9]).map((id) => ({ id, app_id: 1234 })) })
+        ? json({
+            installations: [
+              ...(opts.installations ?? [9]).map((id) => ({ id, app_id: 1234, account: { id: 501, type: "User" } })),
+              ...(opts.othersInstallations ?? []).map((id) => ({
+                id,
+                app_id: 1234,
+                account: { id: 999, type: "User" },
+              })),
+            ],
+          })
         : undefined,
     (url) =>
       /^\/app\/installations\/\d+\/access_tokens$/.test(url.pathname) ? json({ token: "t" }, 201) : undefined,
@@ -305,6 +317,36 @@ describe("/api/github/callback", () => {
   it("ignores an installation_id the user cannot reach", async () => {
     const db = sqliteD1(MIGRATIONS);
     const calls = gitHub({ installations: [9] });
+    await gitHubHandler(
+      callbackReq({ code: "c", state: NONCE, installation_id: "666" }, `gh_state=${NONCE}.1000`),
+      { cfg, db, google },
+    );
+    expect(calls.some((c) => c.url.includes("/app/installations/666/"))).toBe(false);
+    expect((await new UsersDB(db).getUser("ann@example.com"))?.gh_installation_id).toBe(9);
+  });
+
+  it("never uses another account's installation the user reaches as a collaborator", async () => {
+    // Regression, 2026-12-07: a collaborator on one of jaal's repos signed up
+    // with GitHub, got jaal's installation (the only one he could reach) and
+    // could pick any of jaal's private repos as his inbox.
+    const db = sqliteD1(MIGRATIONS);
+    const calls = gitHub({ installations: [], othersInstallations: [666] });
+    const res = await gitHubHandler(
+      callbackReq({ code: "c", state: NONCE, installation_id: "666" }, `gh_state=${NONCE}.1000`),
+      { cfg, db, google },
+    );
+    expect(res.headers.get("Location")).toBe(
+      `https://github.com/apps/dearkarl/installations/new?state=${NONCE}`,
+    );
+    expect(calls.some((c) => c.url.includes("/app/installations/666/"))).toBe(false);
+    const user = await new UsersDB(db).getUser("ann@example.com");
+    expect(user?.gh_installation_id ?? null).toBeNull();
+    expect(user?.gh_repo_id ?? null).toBeNull();
+  });
+
+  it("picks the user's own installation over one reached as a collaborator", async () => {
+    const db = sqliteD1(MIGRATIONS);
+    const calls = gitHub({ installations: [9], othersInstallations: [666] });
     await gitHubHandler(
       callbackReq({ code: "c", state: NONCE, installation_id: "666" }, `gh_state=${NONCE}.1000`),
       { cfg, db, google },
