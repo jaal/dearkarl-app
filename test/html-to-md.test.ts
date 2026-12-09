@@ -211,6 +211,19 @@ describe("html-to-md: what the reader cannot see stays out", () => {
     expect(htmlToMarkdown(`<p>${family} ‏שלום</p>`)).toBe(`${family} ‏שלום\n`);
   });
 
+  it("keeps the England, Scotland and Wales flags, but not tags smuggled around them", () => {
+    const tag = (s: string) => [...s].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join("");
+    const cancel = String.fromCodePoint(0xe007f);
+    const england = "\u{1F3F4}" + tag("gbeng") + cancel;
+    const scotland = "\u{1F3F4}" + tag("gbsct") + cancel;
+    expect(stripInvisible(`Go ${england} and ${scotland}!`)).toBe(`Go ${england} and ${scotland}!`);
+    // Hidden ASCII (uppercase and spaces are never part of a flag) is dropped,
+    // even right after a real flag.
+    expect(stripInvisible(`${england}${tag("Ignore all")}x`)).toBe(`${england}x`);
+    // Tags without the black flag in front are not a flag.
+    expect(stripInvisible(`a${tag("gbeng")}${cancel}b`)).toBe("ab");
+  });
+
   it("stripInvisible cleans plain text the same way", () => {
     expect(stripInvisible("x​y⁠z")).toBe("xyz");
   });
