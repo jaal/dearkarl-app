@@ -20,7 +20,11 @@ const FAQ = [
     a: `<p>No, and the difference is the whole point. The Gmail connector needs access to your
         <em>entire mailbox</em>, and it searches — it pulls whatever it thinks is relevant.</p>
         <p>Karl only ever sees what you deliberately forwarded. It is a curated channel, not a
-        search over your private mail, and it works with any provider, not just Gmail.</p>`,
+        search over your private mail.</p>
+        <p>It is not tied to Gmail either, with one rule on the hosted version: Karl saves only
+        mail sent from the address you signed in with. If that address can send your forward,
+        any provider works; if you want to forward from Outlook or a work account as well, the
+        self-hosted version takes any senders you list.</p>`,
   },
   {
     q: "What can Karl actually see?",
@@ -180,6 +184,9 @@ export default function Home(): React.JSX.Element {
             Have privacy questions or doubts? Read the answers ↓
           </a>
         </div>
+        <p className="cta-note">
+          Karl saves only mail sent from the address you sign in with.
+        </p>
       </div>
 
       <section className="lp-sec" id="how">
@@ -195,11 +202,12 @@ export default function Home(): React.JSX.Element {
         <ol className="walk">
           <li>
             <StepIcon kind="ochre" />
-            <h4>Sign in with Google</h4>
+            <h4>Sign in with Google or GitHub</h4>
             <p>
-              One approval. Karl makes a folder in your Drive and can see that
-              folder and nothing else — not the rest of your Drive, and never
-              your mailbox.
+              One approval. Karl saves your mail to a Drive folder he creates,
+              or to a private GitHub repo you pick, and can see that one place
+              and nothing else — not the rest of your Drive or your repos, and
+              never your mailbox.
             </p>
           </li>
           <li>
@@ -207,9 +215,8 @@ export default function Home(): React.JSX.Element {
             <h4>Karl hands you an address</h4>
             <p>
               Something like <code>claude-olek-x7k2m9@in.dearkarl.com</code>. It is
-              yours and it is secret. Only mail from the Google address you
-              signed in with gets through; anything else is turned away, not
-              saved.
+              yours and it is secret. Only mail from the address you signed
+              in with gets through; anything else is turned away, not saved.
             </p>
           </li>
           <li>
@@ -228,7 +235,7 @@ export default function Home(): React.JSX.Element {
             <h4>Forward anything, from anywhere</h4>
             <p>
               An article on your phone, a note you dictated walking home, a
-              receipt. It becomes a text file in your Drive folder within
+              receipt. It becomes a text file in your Drive folder or repo within
               seconds, and your next Claude session opens knowing it arrived.
             </p>
           </li>

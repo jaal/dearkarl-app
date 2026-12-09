@@ -67,7 +67,7 @@ export default function Consent(): React.JSX.Element {
         visit, using a cookie. If you say no, nothing is sent and nothing is
         stored on your device. You can change your mind any time under{" "}
         <em>Cookie settings</em>.{" "}
-        <a href="/privacy">Details</a>
+        <a href="/privacy#en">Details</a>
       </p>
       <div className="consent-btns">
         <button className="btn sm" type="button" onClick={() => answer("yes")}>

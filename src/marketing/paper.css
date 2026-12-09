@@ -408,3 +408,11 @@
 .dk.consent a { color: var(--ink); }
 .dk.consent .consent-btns { display: flex; gap: 10px; margin-top: 16px; }
 .dk.consent .consent-btns .btn { flex: 1 1 0; }
+/* On a phone the centred dialog sat on top of the hero button. Keep it modal
+   (it still has to be answered) but pin it to the bottom and make it shorter,
+   so the headline and "Create your free address" stay visible above it. */
+@media (max-width: 640px) {
+  .dk.consent:modal { margin: auto auto 12px; padding: 16px 16px 14px; font-size: .84rem; line-height: 1.45; }
+  .dk.consent:modal .consent-title { font-size: 1rem; }
+  .dk.consent:modal .consent-btns { margin-top: 10px; }
+}
