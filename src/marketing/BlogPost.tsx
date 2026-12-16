@@ -123,8 +123,8 @@ export default function BlogPost(): React.JSX.Element {
         <aside className="post-cta">
           <h2>Try dearkarl</h2>
           <p>
-            Forward an email, and your next Claude Code session opens knowing it arrived. The
-            hosted version takes a minute: sign in with Google and you get your own address.
+            Forward an email, and Claude can read it in your next session. The hosted version
+            takes a minute: sign in with Google or GitHub and you get your own address.
           </p>
           <a className="btn" href="/app">
             Get your address
