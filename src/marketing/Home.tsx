@@ -160,21 +160,21 @@ export default function Home(): React.JSX.Element {
   usePageMeta({
     title: "dearkarl — email anything to your AI",
     description:
-      "Forward an email to your own secret address, and your next Claude session opens knowing it arrived. Your AI never sees your mailbox.",
+      "Forward an email to your own secret address, and Claude can read it as a file, in Claude Code or the Claude apps. Your AI never sees your mailbox.",
     graph,
   });
 
   return (
     <Base
       title="dearkarl — email anything to your AI"
-      description="Forward an email to your own secret address, and your next Claude session opens knowing it arrived. Your AI never sees your mailbox."
+      description="Forward an email to your own secret address, and Claude can read it as a file, in Claude Code or the Claude apps. Your AI never sees your mailbox."
     >
       <div className="hero">
         <h1>Email anything to your AI.</h1>
         <p className="lede">
-          Forward an article, a note you dictated, a receipt — and your next
-          Claude session opens knowing it arrived. Your AI never sees your
-          mailbox. Only what you send it.
+          Forward an article, a note you dictated, a receipt — and Claude can
+          read it in your next session. Your AI never sees your mailbox. Only
+          what you send it.
         </p>
         <div className="hero-cta">
           <a className="btn" href="/app">
@@ -236,7 +236,7 @@ export default function Home(): React.JSX.Element {
             <p>
               An article on your phone, a note you dictated walking home, a
               receipt. It becomes a text file in your Drive folder or repo within
-              seconds, and your next Claude session opens knowing it arrived.
+              seconds. Ask Claude what's new, and it reads it.
             </p>
           </li>
         </ol>

@@ -57,7 +57,7 @@ Forwarding is for handing Claude **one email you chose**. It is the wrong tool w
 | Act on every incoming email automatically | An automation, such as Zapier |
 | Read the emails you pick, and nothing else | dearkarl |
 
-All five options, with what each one can see, are in [Can you forward emails to Claude?](/blog/forward-emails-to-claude). The connector and forwarding side by side are in [Gmail connector or forwarding](/blog/email-connectors-vs-dearkarl).
+All five options, with what each one can see, are in [How to forward an email to Claude](/blog/forward-emails-to-claude). The connector and forwarding side by side are in [Gmail connector or forwarding](/blog/email-connectors-vs-dearkarl).
 
 ## Prefer to run it yourself?
 
