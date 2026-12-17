@@ -10,7 +10,7 @@ export const SITE = {
   // everywhere (meta description, Organization schema, llms.txt). Answer
   // engines quote sentences like this one; keep it literal and checkable.
   description:
-    "dearkarl is an email-to-AI pipe: forward any email to your own secret address and it lands as a plain markdown file your next Claude Code session can read. It never asks for your mailbox.",
+    "dearkarl is an email-to-AI pipe: forward any email to your own secret address and it lands as a plain markdown file that Claude or ChatGPT can read. It never asks for your mailbox.",
   lang: "en",
   // One public repo: the hosted service, plus the MIT self-host version in
   // self-hosted/.

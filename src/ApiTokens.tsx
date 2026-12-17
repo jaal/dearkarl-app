@@ -80,16 +80,16 @@ export function ApiTokens(props: { storage?: "gdrive" | "github" } = {}): React.
 
   return (
     <section aria-labelledby="connect-claude">
-      <h2 id="connect-claude">Connect Claude</h2>
+      <h2 id="connect-claude">Connect Claude or ChatGPT</h2>
       <p>
         {props.storage === "github" ? (
           <>
-            Claude reads the files in the <code>inbox</code> folder of your
+            Your AI reads the files in the <code>inbox</code> folder of your
             GitHub repo through MCP — read-only, nothing else in the repo.
           </>
         ) : (
           <>
-            Claude reads the files in your <code>dearkarl</code> Drive folder
+            Your AI reads the files in your <code>dearkarl</code> Drive folder
             through MCP — read-only, nothing else in your Drive.
           </>
         )}
@@ -158,6 +158,14 @@ export function ApiTokens(props: { storage?: "gdrive" | "github" } = {}): React.
         <code className="mono">{mcpUrl()}</code>
         <CopyButton text={mcpUrl()} label="Copy URL" attr="tokens-copy-mcp-url" />
       </div>
+
+      <h3>ChatGPT (web)</h3>
+      <p className="small">
+        Plugins → + → Add custom MCP server, with the same URL and OAuth. You
+        log in to dearkarl there and click Allow; no token needed. Then type{" "}
+        <code>@DearKarl</code> in a chat.{" "}
+        <a href="/forward-to-chatgpt">Step by step</a>
+      </p>
 
       <h3>Personal access tokens</h3>
       <p className="small">

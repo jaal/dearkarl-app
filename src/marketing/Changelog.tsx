@@ -11,6 +11,23 @@ type Entry = { version: string; date: string; label: string; title: string; item
 
 export const ENTRIES: Entry[] = [
   {
+    version: "1.3.0",
+    date: "2026-12-17",
+    label: "17 December 2026",
+    title: "Read your mail in ChatGPT too",
+    items: [
+      <>
+        <b>ChatGPT can connect.</b> Add <code>https://dearkarl.com/mcp</code> in ChatGPT as a custom MCP server,
+        log in to dearkarl and click Allow. ChatGPT gets the same two read-only tools as Claude. Step by step:{" "}
+        <Link to="/forward-to-chatgpt">Forward emails to ChatGPT</Link>.
+      </>,
+      <>
+        <b>One address for both.</b> Claude and ChatGPT read the same folder; you connect each one separately,
+        and your account page now shows both.
+      </>,
+    ],
+  },
+  {
     version: "1.2.3",
     date: "2026-12-08",
     label: "8 December 2026",

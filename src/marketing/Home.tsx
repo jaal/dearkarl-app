@@ -99,7 +99,7 @@ const graph = [
     url: SITE.url,
     description: SITE.description,
     applicationCategory: "ProductivityApplication",
-    operatingSystem: "Any (email); Claude Code on macOS, Linux or Windows",
+    operatingSystem: "Any (email); Claude Code on macOS, Linux or Windows; the Claude apps or ChatGPT on the web",
     license: "https://opensource.org/licenses/MIT",
     codeRepository: SITE.repo,
     offers: {
@@ -160,20 +160,20 @@ export default function Home(): React.JSX.Element {
   usePageMeta({
     title: "dearkarl — email anything to your AI",
     description:
-      "Forward an email to your own secret address, and Claude can read it as a file, in Claude Code or the Claude apps. Your AI never sees your mailbox.",
+      "Forward an email to your own secret address, and your AI can read it as a file: Claude Code, the Claude apps or ChatGPT. Your AI never sees your mailbox.",
     graph,
   });
 
   return (
     <Base
       title="dearkarl — email anything to your AI"
-      description="Forward an email to your own secret address, and Claude can read it as a file, in Claude Code or the Claude apps. Your AI never sees your mailbox."
+      description="Forward an email to your own secret address, and your AI can read it as a file: Claude Code, the Claude apps or ChatGPT. Your AI never sees your mailbox."
     >
       <div className="hero">
         <h1>Email anything to your AI.</h1>
         <p className="lede">
-          Forward an article, a note you dictated, a receipt — and Claude can
-          read it in your next session. Your AI never sees your mailbox. Only
+          Forward an article, a note you dictated, a receipt — and Claude or
+          ChatGPT can read it in your next chat. Your AI never sees your mailbox. Only
           what you send it.
         </p>
         <div className="hero-cta">
@@ -221,13 +221,14 @@ export default function Home(): React.JSX.Element {
           </li>
           <li>
             <StepIcon kind="sage" />
-            <h4>Connect Claude Code over MCP</h4>
+            <h4>Connect your AI over MCP</h4>
             <p>
-              Karl is an MCP server. You run one <code>claude mcp add</code>{" "}
-              command with a personal token we generate for you, and Claude Code
-              can list and read the files in your Karl folder — nothing else.
-              Nothing is downloaded, and you can revoke the token on your
-              account page at any time.
+              Karl is an MCP server. In Claude Code you run one{" "}
+              <code>claude mcp add</code> command with a personal token we
+              generate for you; in the Claude apps or ChatGPT you add one URL
+              and click Allow. Your AI can then list and read the files in your
+              Karl folder — nothing else. You can revoke access on your account
+              page at any time.
             </p>
           </li>
           <li>
@@ -236,13 +237,14 @@ export default function Home(): React.JSX.Element {
             <p>
               An article on your phone, a note you dictated walking home, a
               receipt. It becomes a text file in your Drive folder or repo within
-              seconds. Ask Claude what's new, and it reads it.
+              seconds. Ask your AI what's new, and it reads it.
             </p>
           </li>
         </ol>
         <p className="small">
           Every step, what it allows and what it does not:{" "}
-          <Link to="/forward-to-claude">Forward emails to Claude →</Link>
+          <Link to="/forward-to-claude">Forward emails to Claude →</Link>{" "}
+          · <Link to="/forward-to-chatgpt">Forward emails to ChatGPT →</Link>
         </p>
       </section>
 
