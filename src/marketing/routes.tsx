@@ -6,6 +6,7 @@ import Privacy from "./Privacy.tsx";
 import Terms from "./Terms.tsx";
 import NotFound from "./NotFound.tsx";
 import ForwardToClaude from "./ForwardToClaude.tsx";
+import ForwardToChatGPT from "./ForwardToChatGPT.tsx";
 import Changelog from "./Changelog.tsx";
 import { publishedPosts, postUrl } from "./posts.ts";
 
@@ -18,6 +19,7 @@ export const marketingRoutes = (
     <Route path="/blog" element={<BlogIndex />} />
     <Route path="/blog/:slug" element={<BlogPost />} />
     <Route path="/forward-to-claude" element={<ForwardToClaude />} />
+    <Route path="/forward-to-chatgpt" element={<ForwardToChatGPT />} />
     <Route path="/changelog" element={<Changelog />} />
     <Route path="/privacy" element={<Privacy />} />
     <Route path="/terms" element={<Terms />} />
@@ -37,6 +39,7 @@ export function prerenderTargets(): { path: string; file: string; canonical: str
     { path: "/", file: "index.html", canonical: "/" },
     { path: "/blog", file: "blog.html", canonical: "/blog" },
     { path: "/forward-to-claude", file: "forward-to-claude.html", canonical: "/forward-to-claude" },
+    { path: "/forward-to-chatgpt", file: "forward-to-chatgpt.html", canonical: "/forward-to-chatgpt" },
     { path: "/changelog", file: "changelog.html", canonical: "/changelog" },
     { path: "/privacy", file: "privacy.html", canonical: "/privacy" },
     { path: "/terms", file: "terms.html", canonical: "/terms" },

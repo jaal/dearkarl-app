@@ -38,7 +38,7 @@ function CheckForMail(props: { onDone: () => void }): React.JSX.Element {
 
         <div className="later-note">
           <b>You can come back to this.</b> The same prompt is on your account
-          page, under Connect Claude.
+          page, under Connect Claude or ChatGPT.
         </div>
       </div>
     </>

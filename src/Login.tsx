@@ -95,7 +95,7 @@ export default function Login(): React.JSX.Element {
           <h1>Log in</h1>
           {afterLogin() !== "/app" && (
             <p className="notice" role="status">
-              Log in to connect Claude to your Karl folder. You'll come back to
+              Log in to connect your AI app to your Karl folder. You'll come back to
               approve it.
             </p>
           )}

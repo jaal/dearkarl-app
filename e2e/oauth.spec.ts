@@ -79,7 +79,7 @@ test.describe("Claude connector (OAuth)", () => {
     // Not signed in here: /authorize sends us to log in first.
     await page.goto(authorizeUrl(clientId, challenge));
     await expect(page).toHaveURL(/\/login\?next=%2Fauthorize/);
-    await expect(page.getByText("Log in to connect Claude to your Karl folder.")).toBeVisible();
+    await expect(page.getByText("Log in to connect your AI app to your Karl folder.")).toBeVisible();
     await page.getByLabel("Email").fill(email);
     await page.getByRole("button", { name: "Email me a code" }).click();
     const mail = await mailTo(request, email, /sign-in code/);
