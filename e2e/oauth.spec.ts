@@ -152,3 +152,29 @@ test.describe("Claude connector (OAuth)", () => {
     expect(res.status()).toBe(401);
   });
 });
+
+test.describe("App reviewer login (password)", () => {
+  // Switched on in e2e/serve.mjs for reviewer@e2e.example only.
+  test("a reviewer reaches the consent page with a password, no emailed code", async ({ page, request, browser }) => {
+    const other = await browser.newPage();
+    await signUp(other, "reviewer@e2e.example");
+    await other.close();
+
+    const clientId = await register(request);
+    const challenge = b64url(createHash("sha256").update(b64url(randomBytes(32))).digest());
+    await page.goto(authorizeUrl(clientId, challenge));
+    await expect(page).toHaveURL(/\/login\?next=%2Fauthorize/);
+    await page.getByRole("link", { name: "App reviewer? Log in with a password" }).click();
+
+    await page.getByLabel("Email").fill("reviewer@e2e.example");
+    await page.getByLabel("Password").fill("wrong");
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page.getByRole("alert")).toContainText("don't match the reviewer account");
+
+    await page.getByLabel("Password").fill("e2e-reviewer-password");
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page.getByRole("heading", { name: "Allow Claude to read your Karl folder?" })).toBeVisible();
+    const back = await decide(page, "Allow");
+    expect(back.searchParams.get("code")).toBeTruthy();
+  });
+});

@@ -2,7 +2,7 @@
 // local D1, and the Google/Elastic stub. Never touches the normal dev server
 // (5173) or its data. Run by Playwright's webServer (playwright.config.ts).
 import { spawn, execFileSync } from "node:child_process";
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
 // E2E_PORT lets two checkouts run e2e at once without killing each other's server.
@@ -20,7 +20,10 @@ writeFileSync(
       publicKeyEncoding: { type: "spki", format: "pem" },
     })
       .privateKey.trim()
-      .replace(/\n/g, "\\n")}"\n`,
+      .replace(/\n/g, "\\n")}"\n` +
+    // The app reviewer's password login, switched on for one made-up account
+    // (worker/api/reviewerLogin.ts; e2e/oauth.spec.ts signs it up).
+    `REVIEWER_LOGIN="reviewer@e2e.example ${createHash("sha256").update("e2e-reviewer-password").digest("hex")}"\n`,
 );
 rmSync(STATE, { recursive: true, force: true });
 execFileSync(

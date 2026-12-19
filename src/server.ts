@@ -288,6 +288,34 @@ export const requestLoginCode = async (email: string): Promise<boolean> => {
   }
 };
 
+/** Whether the app reviewer's password login is switched on (reviewerLogin.ts). */
+export const getPasswordLoginAvailable = async (): Promise<boolean> => {
+  try {
+    const body = (await (await fetch(ApiPaths.loginPassword)).json()) as { available?: unknown };
+    return body?.available === true;
+  } catch {
+    return false;
+  }
+};
+
+/** The app reviewer's login: "ok", "invalid", or "offline". */
+export const loginWithPassword = async (
+  email: string,
+  password: string,
+): Promise<"ok" | "invalid" | "offline"> => {
+  try {
+    const response = await fetch(ApiPaths.loginPassword, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (response.ok) return "ok";
+    return response.status === 400 ? "invalid" : "offline";
+  } catch {
+    return "offline";
+  }
+};
+
 /** Trades the mailed code for a session. "ok", "invalid" (wrong or expired
     code), or "offline" (the request itself failed). */
 export const verifyLoginCode = async (

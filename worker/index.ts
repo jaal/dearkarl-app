@@ -11,6 +11,7 @@ import { diagErrorSubject } from "./api/messages";
 import { mcpHandler } from "./mcp/handler";
 import { handleStub, installStubForEmail } from "./dev/stub";
 import { emailLoginHandler, isEmailLoginPath } from "./api/emailLogin";
+import { isPasswordLoginPath, reviewerLoginHandler } from "./api/reviewerLogin";
 import { driveFolderHandler } from "./api/driveFolder";
 import { notifyNewAccount } from "./api/welcome";
 import { workerAnalytics } from "./analytics";
@@ -72,6 +73,9 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
     if (url.pathname === "/authorize") return await authorizeHandler(request, env);
     if (isEmailLoginPath(url)) {
       return await emailLoginHandler(request, env, undefined, analytics);
+    }
+    if (isPasswordLoginPath(url)) {
+      return await reviewerLoginHandler(request, env as Env & { REVIEWER_LOGIN?: string });
     }
     const github = readGitHubApp(env);
     if (isGitHubPath(url)) {
