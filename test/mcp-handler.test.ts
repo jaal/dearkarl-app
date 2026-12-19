@@ -143,6 +143,23 @@ describe("initialize", () => {
   });
 });
 
+describe("tools/list", () => {
+  // OpenAI's plugin review (guideline 6.3) wants all three hints as explicit
+  // booleans on every tool; Claude's directory reads readOnlyHint.
+  it("marks both tools read-only, non-destructive and closed-world", async () => {
+    const res = await mcpHandler(
+      mcpCall({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      { DB: noDb, GOOGLE_CLIENT_SECRET: "{}" } as never,
+      noCtx,
+    );
+    const body = await res.json();
+    const tools = body.result.tools as { name: string; annotations: unknown }[];
+    expect(tools.map((t) => t.name).sort()).toEqual(["list_files", "read_file"]);
+    for (const t of tools)
+      expect(t.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+  });
+});
+
 describe("list_files", () => {
   it("returns metadata for the user's dearkarl folder", async () => {
     mocks.listFiles.mockResolvedValue([

@@ -116,7 +116,7 @@ Notes:
 
 ## Tools (all commands)
 
-Both tools are marked `readOnlyHint: true`.
+Both tools are marked `readOnlyHint: true`, `destructiveHint: false` and `openWorldHint: false`.
 
 ### `list_files`
 

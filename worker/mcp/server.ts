@@ -103,7 +103,7 @@ export function createMcpServer(deps: Deps): McpServer {
             "ISO 8601 timestamp, e.g. 2026-12-06T15:00:00Z. Only files modified at or after it are listed.",
           ),
       }),
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
       // Checked here, not in the schema: a bad value should come back as a
@@ -159,7 +159,7 @@ export function createMcpServer(deps: Deps): McpServer {
         .refine((a) => (a.fileId !== undefined) !== (a.name !== undefined), {
           message: "Provide exactly one of fileId or name",
         }),
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
       // Enforced again here: .refine constraints do not survive the JSON-Schema
