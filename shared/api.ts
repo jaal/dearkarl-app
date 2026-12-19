@@ -22,6 +22,7 @@ export const ApiPaths = {
   session: api("session"),
   loginEmail: api("login/email"),
   loginVerify: api("login/verify"),
+  loginPassword: api("login/password"),
   buildNotes: api("build-notes"),
   analyticsObjection: api("analytics-objection"),
   githubStart: api("github/start"),
@@ -104,6 +105,25 @@ export function isLoginCodeRequest(value: unknown): value is LoginCodeRequest {
 export function isLoginCodeVerify(value: unknown): value is LoginCodeVerify {
   return (
     isLoginCodeRequest(value) && typeof (value as LoginCodeVerify).code === "string"
+  );
+}
+
+/** `POST /api/login/password`: the app reviewer's login (reviewerLogin.ts). */
+export interface PasswordLogin {
+  email: string;
+  password: string;
+}
+
+/** `GET /api/login/password`: whether this deployment offers it right now. */
+export interface PasswordLoginAvailability {
+  available: boolean;
+}
+
+export function isPasswordLogin(value: unknown): value is PasswordLogin {
+  return (
+    isLoginCodeRequest(value) &&
+    typeof (value as PasswordLogin).password === "string" &&
+    (value as PasswordLogin).password.length <= 256
   );
 }
 

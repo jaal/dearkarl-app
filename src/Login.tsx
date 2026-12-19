@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from "react";
 import GitHubIcon from "./GitHubIcon";
 import style from "./App.module.css";
-import { getGitHubAvailable, requestLoginCode, verifyLoginCode } from "./server";
+import {
+  getGitHubAvailable,
+  getPasswordLoginAvailable,
+  loginWithPassword,
+  requestLoginCode,
+  verifyLoginCode,
+} from "./server";
 import { gitHubStartUrl } from "../shared/api";
 import Base from "./marketing/Base";
 import usePageMeta from "./marketing/usePageMeta";
@@ -38,9 +44,15 @@ export default function Login(): React.JSX.Element {
   const [error, setError] = useState("");
   const [resent, setResent] = useState(false);
   const [githubAvailable, setGithubAvailable] = useState(false);
+  // The app reviewer's password login: offered only while the server has it
+  // switched on (dearkarl-lab/docs/reviewer-login.md).
+  const [passwordAvailable, setPasswordAvailable] = useState(false);
+  const [usePassword, setUsePassword] = useState(false);
+  const [password, setPassword] = useState("");
 
   useEffect(() => {
     getGitHubAvailable().then(setGithubAvailable);
+    getPasswordLoginAvailable().then(setPasswordAvailable);
   }, []);
 
   // Already logged in: nothing to do here.
@@ -68,6 +80,23 @@ export default function Login(): React.JSX.Element {
       setCode("");
       setResent(false);
     }
+  };
+
+  const onPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    const result = await loginWithPassword(email.trim(), password);
+    if (result === "ok") {
+      navigateTo(afterLogin());
+      return;
+    }
+    setBusy(false);
+    setError(
+      result === "invalid"
+        ? "That email and password don't match the reviewer account."
+        : "Could not reach Dear Karl. Check your connection and retry.",
+    );
   };
 
   const onCode = async (e: React.FormEvent) => {
@@ -99,7 +128,57 @@ export default function Login(): React.JSX.Element {
               approve it.
             </p>
           )}
-          {sentTo === null ? (
+          {usePassword ? (
+            <form onSubmit={onPassword}>
+              <p className="lede">
+                For app-directory reviewers only: this works for one test
+                account, with the password we gave you.
+              </p>
+              <label className="login-label">
+                <span>Email</span>
+                <input
+                  className="field"
+                  type="email"
+                  name="email"
+                  autoComplete="username"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              <label className="login-label">
+                <span>Password</span>
+                <input
+                  className="field"
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+              {error && <p role="alert" className={style.error}>{error}</p>}
+              <div className="btn-row">
+                <button className="btn" type="submit" data-attr="login-submit-password" disabled={busy}>
+                  Log in
+                </button>
+              </div>
+              <p className="small" style={{ marginTop: 16 }}>
+                <a
+                  href="/login"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setUsePassword(false);
+                    setPassword("");
+                    setError("");
+                  }}
+                >
+                  Log in with an emailed code instead
+                </a>
+              </p>
+            </form>
+          ) : sentTo === null ? (
             <form onSubmit={onEmail}>
               <p className="lede">
                 Enter the address you signed up with. We'll email you a
@@ -131,6 +210,22 @@ export default function Login(): React.JSX.Element {
                   </a>
                 )}
               </div>
+              {passwordAvailable && (
+                <p className="small" style={{ marginTop: 16 }}>
+                  <a
+                    href="/login"
+                    data-attr="login-reviewer-password"
+                    style={{ display: "inline-block", minHeight: 24 }} /* WCAG 2.2 target size */
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setUsePassword(true);
+                      setError("");
+                    }}
+                  >
+                    App reviewer? Log in with a password
+                  </a>
+                </p>
+              )}
             </form>
           ) : (
             <form onSubmit={onCode}>
