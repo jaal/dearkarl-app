@@ -244,7 +244,9 @@ export default function Home(): React.JSX.Element {
         <p className="small">
           Every step, what it allows and what it does not:{" "}
           <Link to="/forward-to-claude">Forward emails to Claude →</Link>{" "}
-          · <Link to="/forward-to-chatgpt">Forward emails to ChatGPT →</Link>
+          · <Link to="/forward-to-chatgpt">Forward emails to ChatGPT →</Link>{" "}
+          · <Link to="/forward-to-codex">Codex →</Link>{" "}
+          · <Link to="/forward-to-cursor">Cursor →</Link>
         </p>
       </section>
 

@@ -46,7 +46,7 @@ export { prerenderTargets };
 // public/robots.txt).
 
 export function sitemapXml(): string {
-  const pages = ["/", "/forward-to-claude", "/forward-to-chatgpt", "/blog", "/privacy", "/terms"];
+  const pages = ["/", "/forward-to-claude", "/forward-to-chatgpt", "/forward-to-codex", "/forward-to-cursor", "/blog", "/privacy", "/terms"];
   const urls = [
     ...pages.map((p) => `  <url><loc>${SITE.url}${p}</loc></url>`),
     ...publishedPosts().map(
@@ -69,8 +69,8 @@ export function llmsTxt(): string {
 > ${SITE.description}
 
 Key facts:
-- Works with Claude Code, the Claude apps and ChatGPT, or any MCP client. Each forwarded email becomes one markdown file; the AI reads new ones through the dearkarl MCP server.
-- Hosted version: sign in with Google at ${SITE.url}/app and you get your own address; mail lands in a folder dearkarl creates in your Google Drive. Free for now. Connect Claude Code with one \`claude mcp add\` line, or add ${SITE.url}/mcp as a custom connector in the Claude apps or as a custom MCP server in ChatGPT. Only mail from the Google address you signed in with is saved.
+- Works with Claude Code, the Claude apps, ChatGPT, Codex and Cursor, or any MCP client. Each forwarded email becomes one markdown file; the AI reads new ones through the dearkarl MCP server.
+- Hosted version: sign in with Google at ${SITE.url}/app and you get your own address; mail lands in a folder dearkarl creates in your Google Drive. Free for now. Connect Claude Code with one \`claude mcp add\` line, or add ${SITE.url}/mcp as a custom connector in the Claude apps or as a custom MCP server in ChatGPT. Codex and Cursor connect to the same URL with a personal access token from the account page. Only mail from the Google address you signed in with is saved.
 - Self-hosted version: free, open source (MIT), runs on your own Cloudflare account. Source: ${SITE.selfHost}
 - Claude plugin (MCP connector and skill): ${SITE.plugin}
 - It never asks for access to your mailbox; it only sees what you forward. Only mail from senders you allow gets through.
@@ -81,6 +81,8 @@ Key facts:
 - [Home](${SITE.url}/): what it is, how it works, questions
 - [Forward emails to Claude](${SITE.url}/forward-to-claude): the hosted version step by step, who can write to your address, what Claude can do with what you send
 - [Forward emails to ChatGPT](${SITE.url}/forward-to-chatgpt): the same, connected to ChatGPT as a custom MCP server
+- [Forward emails to Codex](${SITE.url}/forward-to-codex): the same, connected to OpenAI Codex (CLI, IDE extension, desktop app) with a token in config.toml
+- [Forward emails to Cursor](${SITE.url}/forward-to-cursor): the same, connected to Cursor's agent with a token in mcp.json
 - [Blog](${SITE.url}/blog): how-tos and comparisons
 - [Privacy notice](${SITE.url}/privacy): what is collected and who runs the site, in Polish and English
 - [Terms of Service](${SITE.url}/terms): the binding Polish Regulamin and its English translation

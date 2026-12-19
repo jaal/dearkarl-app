@@ -214,6 +214,8 @@ const PAGES: StaticPage[] = [
   { name: "home", path: "/", heading: /./ },
   { name: "forward-to-claude", path: "/forward-to-claude", heading: /./ },
   { name: "forward-to-chatgpt", path: "/forward-to-chatgpt", heading: /./ },
+  { name: "forward-to-codex", path: "/forward-to-codex", heading: /./ },
+  { name: "forward-to-cursor", path: "/forward-to-cursor", heading: /./ },
   { name: "blog", path: "/blog", heading: /./ },
   { name: "blog-post", path: postUrl(post), heading: post.title },
   // The legal pages are ~60,000px tall on a phone (8 MB per image); the top
