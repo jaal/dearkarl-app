@@ -13,11 +13,12 @@ import { escapeHtml } from "../send-email";
 import { APP_URL, SITE_ORIGIN, SUPPORT_EMAIL } from "../../shared/urls";
 
 /** Where the account saves (decisions/0016). Never the repo name: Elastic would see it. */
-export type Destination = "gdrive" | "github";
+export type Destination = "gdrive" | "github" | "dropbox";
 
 const WHERE: Record<Destination, { short: string; folder: string }> = {
   gdrive: { short: "your Google Drive", folder: "the dearkarl folder on your Google Drive" },
   github: { short: "your GitHub repo", folder: "the inbox folder of your GitHub repo" },
+  dropbox: { short: "your Dropbox", folder: "the dearkarl folder on your Dropbox" },
 };
 
 export interface EmailContent {

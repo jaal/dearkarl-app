@@ -4,7 +4,7 @@ import { DropboxStore, mailPath, slugify } from "../worker/dropbox/dropbox";
 import { DropboxAuthError } from "../worker/dropbox/app";
 import { sqliteD1 } from "./helpers/sqliteD1";
 import UsersDB, { type UserTableRow } from "../worker/db";
-import { isStoreAuthError } from "../worker/storage";
+import { isStoreAuthError, openStore, providerOf, destinationLabel } from "../worker/storage";
 
 // Synthetic fixtures: invented people, invented mail, no real Dropbox.
 
@@ -168,7 +168,7 @@ describe("file naming and format", () => {
 });
 
 describe("DropboxStore", () => {
-  const store = () => new DropboxStore(CFG, "at");
+  const store = () => new DropboxStore("at");
 
   it("creates the dearkarl folder on first save, then uploads into it", async () => {
     const calls = stubFetch(
@@ -232,5 +232,73 @@ describe("DropboxStore", () => {
     );
     await expect(store().meta("/dearkarl/x.md")).rejects.toBeInstanceOf(DropboxAuthError);
     await expect(store().meta("/dearkarl/x.md")).rejects.toSatisfy(isStoreAuthError);
+  });
+});
+
+describe("openStore / providerOf (phase 4 wiring)", () => {
+  let db: D1Database;
+  beforeEach(() => {
+    db = sqliteD1(MIGRATIONS);
+  });
+
+  const envWithDropbox = {
+    DROPBOX_CLIENT_ID: "client-1",
+    DROPBOX_CLIENT_SECRET: "secret",
+  };
+  const envWithoutDropbox = {};
+
+  it("maps storage to the Dropbox provider", () => {
+    expect(providerOf({ email: "x", storage: "dropbox" })).toBe("dropbox");
+    expect(providerOf({ email: "x", storage: "github" })).toBe("github");
+    expect(providerOf({ email: "x", storage: "gdrive" })).toBe("gdrive");
+    expect(providerOf({ email: "x" })).toBe("gdrive");
+  });
+
+  it("opens a Dropbox store from a live access token", async () => {
+    const user: UserTableRow = {
+      email: "ann@example.com",
+      storage: "dropbox",
+      dbx_access_token: "at",
+      dbx_access_expires: Date.now() + 60 * 60 * 1000,
+      dbx_refresh_token: "rt",
+    };
+    const store = await openStore(user, {
+      env: envWithDropbox,
+      google: {} as never,
+      db: new UsersDB(db),
+    });
+    expect(store?.provider).toBe("dropbox");
+  });
+
+  it("returns null when the Dropbox app is not configured on this deployment", async () => {
+    const user: UserTableRow = {
+      email: "ann@example.com",
+      storage: "dropbox",
+      dbx_access_token: "at",
+      dbx_access_expires: Date.now() + 60 * 60 * 1000,
+      dbx_refresh_token: "rt",
+    };
+    const store = await openStore(user, {
+      env: envWithoutDropbox,
+      google: {} as never,
+      db: new UsersDB(db),
+    });
+    expect(store).toBeNull();
+  });
+
+  it("returns null when there is no usable Dropbox token", async () => {
+    const user: UserTableRow = { email: "ann@example.com", storage: "dropbox" };
+    const store = await openStore(user, {
+      env: envWithDropbox,
+      google: {} as never,
+      db: new UsersDB(db),
+    });
+    expect(store).toBeNull();
+  });
+
+  it("names the destination for the account-page and mail copy", () => {
+    expect(destinationLabel({ email: "x", storage: "dropbox" })).toBe("your Dropbox folder dearkarl");
+    expect(destinationLabel({ email: "x", storage: "github", gh_repo: "a/b" })).toBe("your GitHub repo a/b");
+    expect(destinationLabel({ email: "x" })).toBe("your Google Drive folder dearkarl");
   });
 });

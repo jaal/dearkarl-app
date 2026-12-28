@@ -1,4 +1,3 @@
-import type { DropboxAppConfig } from "./app";
 import { DropboxAuthError } from "./app";
 import {
   type FileContent,
@@ -40,7 +39,7 @@ export class DropboxStore implements Store {
   /** The app-folder path (`/dearkarl`), found or created lazily. */
   #root: Promise<string> | null = null;
 
-  constructor(cfg: DropboxAppConfig, token: string) {
+  constructor(token: string) {
     this.#token = token;
   }
 

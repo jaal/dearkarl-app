@@ -325,7 +325,7 @@ export interface ActiveSession {
   /** False when Karl can no longer save to their storage. Absent = true. */
   driveConnected?: boolean;
   /** Where mail is saved (decisions/0016). Absent = Google Drive. */
-  storage?: "gdrive" | "github";
+  storage?: "gdrive" | "github" | "dropbox";
   /** `owner/name` of the repo, or null while none is picked. */
   githubRepo?: string | null;
   /** True when this deployment has the GitHub App configured. */
