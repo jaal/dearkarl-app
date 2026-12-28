@@ -12,11 +12,18 @@ export interface UserTableRow {
   created_at?: number | null;
   terms_accepted_at?: number | null;
   terms_version?: string | null;
-  /** decisions/0016: 'gdrive' (default) or 'github'. */
+  /** decisions/0016: 'gdrive' (default), 'github' or 'dropbox'. */
   storage?: string | null;
   gh_installation_id?: number | null;
   gh_repo_id?: number | null;
   gh_repo?: string | null;
+  /** phase 2, Dropbox (see worker/dropbox/*): the account id and the user's
+      own tokens. Kept in dedicated columns, not the Google ones. */
+  dbx_account_id?: string | null;
+  dbx_access_token?: string | null;
+  dbx_access_expires?: number | null;
+  dbx_refresh_token?: string | null;
+  dbx_refresh_expires?: number | null;
   /** GDPR art. 21 objection to the service events; NULL = none. */
   analytics_objected_at?: number | null;
 }
@@ -204,6 +211,79 @@ class UsersDB {
     await this.db
       .prepare(
         `UPDATE users SET storage = 'gdrive', gh_installation_id = NULL, gh_repo_id = NULL, gh_repo = NULL
+         WHERE email = ?`,
+      )
+      .bind(email)
+      .run();
+  }
+
+  /**
+   * Point the account at Dropbox (phase 2, see worker/dropbox/*). The GitHub
+   * fields go with it, so one account has one destination (decisions/0016).
+   * The user's Dropbox tokens are stored here, in the dbx_* columns; a
+   * Dropbox account has no Google refresh_token.
+   */
+  async setDropboxStorage(
+    email: string,
+    accountId: string | null,
+    accessToken: string | null,
+    accessExpires: number | null,
+    refreshToken: string | null,
+    refreshExpires: number | null,
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users
+         SET storage = 'dropbox',
+             gh_installation_id = NULL, gh_repo_id = NULL, gh_repo = NULL,
+             dbx_account_id = ?,
+             dbx_access_token = ?,
+             dbx_access_expires = ?,
+             dbx_refresh_token = ?,
+             dbx_refresh_expires = ?
+         WHERE email = ?`,
+      )
+      .bind(
+        accountId,
+        accessToken,
+        accessExpires,
+        refreshToken,
+        refreshExpires,
+        email,
+      )
+      .run();
+  }
+
+  /**
+   * Refresh a Dropbox access token in place. Only the access token and its
+   * expiry move; the refresh token and the account id are untouched, and a
+   * Dropbox account has no Google refresh_token.
+   */
+  async updateDropboxTokens(
+    email: string,
+    accessToken: string,
+    accessExpires: number,
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users
+         SET dbx_access_token = ?, dbx_access_expires = ?
+         WHERE email = ?`,
+      )
+      .bind(accessToken, accessExpires, email)
+      .run();
+  }
+
+  /** Dropbox is gone: clear its columns, e.g. when switching back to Drive. */
+  async clearDropboxStorage(email: string): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users
+         SET dbx_account_id = NULL,
+             dbx_access_token = NULL,
+             dbx_access_expires = NULL,
+             dbx_refresh_token = NULL,
+             dbx_refresh_expires = NULL
          WHERE email = ?`,
       )
       .bind(email)
