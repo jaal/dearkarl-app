@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import GitHubIcon from "./GitHubIcon";
+import DropboxIcon from "./DropboxIcon";
 import { Steps } from "./Steps";
 import style from "./App.module.css";
 import {
@@ -8,13 +9,14 @@ import {
   getActiveSession,
   getLoginUrl,
   getGitHubAvailable,
+  getDropboxAvailable,
   logout,
   requestToken,
   TERMS_NOT_ACCEPTED,
   DRIVE_SCOPE_MISSING,
 } from "./server";
 import Account from "./Account";
-import { gitHubStartUrl } from "../shared/api";
+import { dropboxStartUrl, gitHubStartUrl } from "../shared/api";
 import Address from "./Address";
 import Connect from "./Connect";
 import CheckForMail from "./CheckForMail";
@@ -78,6 +80,37 @@ const GITHUB_NOTICES: Record<string, string> = {
   no_private_repo:
     "GitHub connected, but the DearKarl app has no private repo yet. Karl won't write to a public one.",
 };
+
+/**
+ * What /api/dropbox/callback came back with (worker/api/dropbox.ts). A "_new"
+ * ending means an account was just made: it starts onboarding.
+ */
+const DROPBOX_ERRORS: Record<string, string> = {
+  failed: "Dropbox sign-in didn't go through. Please try again.",
+  cancelled: "Dropbox sign-in was cancelled. Nothing was changed.",
+  terms: TERMS_MISSING_MESSAGE,
+  no_write_scope:
+    "Dropbox didn't grant Karl the folder-scoped access it needs. Try again and allow the folder access on Dropbox's screen.",
+  email_mismatch:
+    "Your Dropbox account's email isn't the one you're signed in with here, so Dropbox wasn't connected.",
+};
+const DROPBOX_NOTICES: Record<string, string> = {
+  connected: "Dropbox connected. Karl now saves your mail to the dearkarl folder.",
+};
+
+/** Reads ?dropbox=… once and removes it from the address bar. */
+function takeDropboxOutcome(): string | null {
+  try {
+    const url = new URL(window.location.href);
+    const v = url.searchParams.get("dropbox");
+    if (v === null) return null;
+    url.searchParams.delete("dropbox");
+    window.history.replaceState({}, "", url.pathname + url.search);
+    return v;
+  } catch {
+    return null;
+  }
+}
 
 /** Reads ?github=… once and removes it from the address bar. */
 function takeGitHubOutcome(): string | null {
@@ -239,10 +272,12 @@ function App(props: {
   const [accountDeleted, setAccountDeleted] = useState(false);
   const [driveMissing, setDriveMissing] = useState(false);
   const [driveConnected, setDriveConnected] = useState(true);
-  const [storage, setStorage] = useState<"gdrive" | "github">("gdrive");
+  const [storage, setStorage] = useState<"gdrive" | "github" | "dropbox">("gdrive");
   const [githubRepo, setGithubRepo] = useState<string | null>(null);
   const [githubAvailable, setGithubAvailable] = useState(false);
+  const [dropboxAvailable, setDropboxAvailable] = useState(false);
   const [githubNotice, setGithubNotice] = useState("");
+  const [dropboxNotice, setDropboxNotice] = useState("");
 
   const goToAccount = () => {
     setStage("account");
@@ -277,6 +312,16 @@ function App(props: {
       return;
     }
     navigateTo(gitHubStartUrl({ terms: true, notes: newsletter }));
+  };
+
+  /** The sign-up screen's Dropbox button: same gate, then off to Dropbox. */
+  const signUpDropbox = () => {
+    if (!acceptedTerms) {
+      setNudge(true);
+      termsBox.current?.focus();
+      return;
+    }
+    navigateTo(dropboxStartUrl({ terms: true, notes: newsletter }));
   };
 
   /** The sign-up screen's button: remember both boxes, then go to Google. */
@@ -381,6 +426,21 @@ function App(props: {
         goToAccount();
       }
     }
+    const db = takeDropboxOutcome();
+    if (db !== null) {
+      const base = db.replace(/_new$/, "");
+      if (DROPBOX_ERRORS[base]) setError(DROPBOX_ERRORS[base]);
+      else if (base === "existing") {
+        setExistingAccount(true);
+        goToAccount();
+      } else if (base === "new") {
+        setStage("address");
+        writeSession(STAGE_KEY, "address");
+      } else if (DROPBOX_NOTICES[base]) {
+        setDropboxNotice(DROPBOX_NOTICES[base]);
+        goToAccount();
+      }
+    }
     // One-shot flags only ever switch a notice on: StrictMode runs this twice
     // in development, and the second run finds them already taken.
     if (takeFlag(ACCOUNT_DELETED_KEY)) setAccountDeleted(true);
@@ -405,9 +465,10 @@ function App(props: {
       setUserEmail(session.userEmail);
       setKarlEmail(session.karlEmail);
       setDriveConnected(session.driveConnected !== false);
-      setStorage(session.storage === "github" ? "github" : "gdrive");
+      setStorage(session.storage ?? "gdrive");
       setGithubRepo(session.githubRepo ?? null);
       setGithubAvailable(session.githubAvailable === true);
+      setDropboxAvailable(session.dropboxAvailable === true);
       if (takeFlag(RECONNECTED_KEY) && session.driveConnected !== false)
         setReconnected(true);
       if (takeFlag(EXISTING_ACCOUNT_KEY)) setExistingAccount(true);
@@ -416,6 +477,7 @@ function App(props: {
       setUserEmail("");
       setKarlEmail("");
       setGithubAvailable(await getGitHubAvailable());
+      setDropboxAvailable(await getDropboxAvailable());
     }
     setLoading(false);
   };
@@ -478,7 +540,13 @@ function App(props: {
               <Steps current={1} />
 
             <div className="card narrow">
-              <h1>{githubAvailable ? "Sign in with Google or GitHub" : "Sign in with Google"}</h1>
+              <h1>
+                {githubAvailable
+                  ? "Sign in with Google or GitHub"
+                  : dropboxAvailable
+                    ? "Sign in with Google or Dropbox"
+                    : "Sign in with Google"}
+              </h1>
 
               <ul className="fence">
                 <li>
@@ -505,6 +573,17 @@ function App(props: {
                     <span>
                       With GitHub instead: <b>one private repo you pick</b>, and
                       none of your other repos.
+                    </span>
+                  </li>
+                )}
+                {dropboxAvailable && (
+                  <li>
+                    <span className="ic yes">
+                      <CheckIcon />
+                    </span>
+                    <span>
+                      With Dropbox instead: <b>the dearkarl folder</b>, and
+                      nothing else in your Dropbox.
                     </span>
                   </li>
                 )}
@@ -552,6 +631,20 @@ function App(props: {
                     >
                       <GitHubIcon />
                       Continue with GitHub
+                    </button>
+                  )}
+                  {dropboxAvailable && (
+                    <button
+                      className={acceptedTerms ? "btn" : "btn is-off"}
+                      data-attr="signup-dropbox"
+                      onClick={signUpDropbox}
+                      disabled={busy}
+                      aria-disabled={!acceptedTerms}
+                      aria-describedby={acceptedTerms ? undefined : "terms-tip"}
+                      style={{ marginLeft: 8 }}
+                    >
+                      <DropboxIcon />
+                      Continue with Dropbox
                     </button>
                   )}
                   {!acceptedTerms && (
@@ -654,11 +747,14 @@ function App(props: {
             storage={storage}
             githubRepo={githubRepo}
             githubAvailable={githubAvailable}
+            dropboxAvailable={dropboxAvailable}
             onStorageChanged={() => {
               setGithubNotice("");
+              setDropboxNotice("");
               init();
             }}
             notice={githubNotice}
+            dropboxNotice={dropboxNotice}
             error={error}
             busy={busy}
             onLogout={logoutGoogle}
