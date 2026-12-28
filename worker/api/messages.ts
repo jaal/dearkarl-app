@@ -163,7 +163,7 @@ export function unknownSenderEmail(v: { from: string }): EmailContent {
         `I got your email, but ${from} isn't linked to a DearKarl account, so I didn't save anything.`,
       ),
       p(
-        "If you already have an account, send from the Google address you signed up with.",
+        "If you already have an account, send from the address you signed up with.",
         `If not, you can create one at ${link(SITE)}.`,
       ),
       p("Karl"),
@@ -213,6 +213,20 @@ export function signInAgainEmail(dest: Destination = "gdrive"): EmailContent {
         footer(ACCOUNT_WHY),
       ),
     };
+  if (dest === "dropbox")
+    return {
+      subject: "Please reconnect Dropbox to DearKarl",
+      html: body(
+        p("Hi,"),
+        p(
+          "I couldn't save your email because I can no longer write to your Dropbox. Nothing was saved.",
+          "This happens when you remove DearKarl's access from your Dropbox account, or when it expires.",
+        ),
+        p(`Connect Dropbox again on ${link(APP_URL, "My account")}.`, "Then send the email once more."),
+        p("Karl"),
+        footer(ACCOUNT_WHY),
+      ),
+    };
   return {
     subject: "Please sign in to DearKarl again",
     html: body(
@@ -241,6 +255,20 @@ export function couldNotSaveEmail(dest: Destination = "gdrive"): EmailContent {
         p("I couldn't save your email to your GitHub repo. Nothing was saved."),
         p(
           "GitHub may be having trouble right now. Send the email again in a while.",
+          `If it keeps happening, write to ${mailto(CONTACT)}.`,
+        ),
+        p("Karl"),
+        footer(ACCOUNT_WHY),
+      ),
+    };
+  if (dest === "dropbox")
+    return {
+      subject: "I couldn't save your email",
+      html: body(
+        p("Hi,"),
+        p("I couldn't save your email to your Dropbox. Nothing was saved."),
+        p(
+          "Dropbox may be having trouble right now. Send the email again in a while.",
           `If it keeps happening, write to ${mailto(CONTACT)}.`,
         ),
         p("Karl"),
