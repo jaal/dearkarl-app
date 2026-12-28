@@ -33,8 +33,10 @@ export class DropboxToken {
   }
 
   /** The browser's first hop. `redirectUri` is the worker's own /api/dropbox/callback,
-      computed per request (the origin differs on localhost). */
-  getLoginUrl(redirectUri: string) {
+      computed per request (the origin differs on localhost). `state` is the
+      nonce the worker keeps in the state cookie; Dropbox echoes it back, so
+      the callback can prove this round trip started here. */
+  getLoginUrl(redirectUri: string, state: string) {
     const url = new URL(`${this.#cfg.webBase}/oauth2/authorize`);
     url.searchParams.set("client_id", this.#cfg.clientId);
     url.searchParams.set("response_type", "code");
@@ -43,7 +45,7 @@ export class DropboxToken {
     url.searchParams.set("token_access_type", "offline");
     url.searchParams.set("redirect_uri", redirectUri);
     url.searchParams.set("scope", DROPBOX_SCOPES);
-    url.searchParams.set("state", self.crypto.randomUUID());
+    url.searchParams.set("state", state);
     return url.href;
   }
 
@@ -102,6 +104,28 @@ export class DropboxToken {
       const data = (await response.json().catch(() => ({}))) as { error?: string };
       throw new Error(`Dropbox token revoke failed: ${data.error ?? response.status}`);
     }
+  }
+
+  /** Who the token belongs to: the account's email (the Karl allowlist) and id. */
+  async getCurrentAccount(accessToken: string): Promise<{ email: string; account_id: string } | null> {
+    const res = await fetch(`${DROPBOX_API}/2/users/get_current_account`, {
+      method: "POST",
+      headers: this.#headers(accessToken),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => ({}))) as {
+      email?: string;
+      account_id?: string;
+    };
+    if (!data.email || !data.account_id) return null;
+    return { email: data.email.toLowerCase(), account_id: data.account_id };
+  }
+
+  #headers(accessToken: string): Record<string, string> {
+    return {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    };
   }
 
   /** Local expiry check only. Dropbox has no tokeninfo endpoint; a token

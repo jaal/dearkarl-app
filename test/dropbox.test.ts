@@ -5,6 +5,7 @@ import { DropboxAuthError } from "../worker/dropbox/app";
 import { sqliteD1 } from "./helpers/sqliteD1";
 import UsersDB, { type UserTableRow } from "../worker/db";
 import { isStoreAuthError, openStore, providerOf, destinationLabel } from "../worker/storage";
+import { dropboxHandler } from "../worker/api/dropbox";
 
 // Synthetic fixtures: invented people, invented mail, no real Dropbox.
 
@@ -72,14 +73,15 @@ describe("scopes", () => {
 describe("DropboxToken", () => {
   it("builds an authorize URL with offline access and the write scope", () => {
     const t = new DropboxToken(CFG);
-    const u = new URL(t.getLoginUrl("https://dearkarl.com/api/dropbox/callback"));
+    const u = new URL(t.getLoginUrl("https://dearkarl.com/api/dropbox/callback", "0123456789abcdef0123456789abcdef"));
     expect(u.hostname).toBe("www.dropbox.com");
     expect(u.searchParams.get("client_id")).toBe("client-1");
     expect(u.searchParams.get("response_type")).toBe("code");
     expect(u.searchParams.get("token_access_type")).toBe("offline");
     expect(u.searchParams.get("redirect_uri")).toBe("https://dearkarl.com/api/dropbox/callback");
     expect(u.searchParams.get("scope")).toBe(DROPBOX_SCOPES);
-    expect(u.searchParams.get("state")).toBeTruthy();
+    // The nonce the worker stored in the state cookie comes back verbatim.
+    expect(u.searchParams.get("state")).toBe("0123456789abcdef0123456789abcdef");
   });
 
   it("exchanges a code and returns tokens", async () => {
@@ -300,5 +302,135 @@ describe("openStore / providerOf (phase 4 wiring)", () => {
     expect(destinationLabel({ email: "x", storage: "dropbox" })).toBe("your Dropbox folder dearkarl");
     expect(destinationLabel({ email: "x", storage: "github", gh_repo: "a/b" })).toBe("your GitHub repo a/b");
     expect(destinationLabel({ email: "x" })).toBe("your Google Drive folder dearkarl");
+  });
+});
+
+// --------------------------------------------------------------- the handler
+
+const NONCE = "0123456789abcdef0123456789abcdef";
+const SCOPES = "account_info.read files.content.write files.content.read";
+
+function callbackReq(q: Record<string, string>, cookie: string) {
+  return new Request(`https://dearkarl.com/api/dropbox/callback?${new URLSearchParams(q)}`, {
+    headers: { Cookie: cookie },
+  });
+}
+
+/** Dropbox as seen by one account: code exchange, account, and account deletion. */
+function dropboxStub() {
+  return stubFetch(
+    (url) =>
+      url.hostname === "api.dropboxapi.com" && url.pathname === "/oauth2/token"
+        ? json({ access_token: "at", token_type: "bearer", expires_in: 14400, refresh_token: "rt", scope: SCOPES })
+        : undefined,
+    (url) =>
+      url.hostname === "api.dropboxapi.com" && url.pathname === "/2/users/get_current_account"
+        ? json({ email: "ann@example.com", account_id: "dbid:AAA" })
+        : undefined,
+    (url) =>
+      url.hostname === "api.dropboxapi.com" && url.pathname === "/oauth2/token/revoke"
+        ? new Response(null, { status: 200 })
+        : undefined,
+  );
+}
+
+describe("/api/dropbox/callback", () => {
+  const cfg = CFG;
+
+  it("refuses a state that is not the one we set", async () => {
+    const db = sqliteD1(MIGRATIONS);
+    dropboxStub();
+    const res = await dropboxHandler(
+      callbackReq({ code: "c", state: "f".repeat(32) }, `dbx_state=${NONCE}.1000`),
+      { cfg, db },
+    );
+    expect(res.headers.get("Location")).toBe("/app?dropbox=failed");
+  });
+
+  it("makes a Dropbox account and stores tokens in the dbx_* columns", async () => {
+    const db = sqliteD1(MIGRATIONS);
+    dropboxStub();
+    const onNewAccount = vi.fn();
+    const res = await dropboxHandler(
+      callbackReq({ code: "c", state: NONCE }, `dbx_state=${NONCE}.1100`),
+      { cfg, db, onNewAccount },
+    );
+    expect(res.headers.get("Location")).toBe("/app?dropbox=new");
+    expect(res.headers.get("Set-Cookie")).toContain("sid=");
+    const user = await new UsersDB(db).getUser("ann@example.com");
+    expect(user).toMatchObject({
+      storage: "dropbox",
+      dbx_account_id: "dbid:AAA",
+      dbx_access_token: "at",
+      dbx_refresh_token: "rt",
+      // Dropbox gives no refresh expiry, so it stays null, not a stale 1970.
+      dbx_refresh_expires: null,
+    });
+    expect(user?.terms_version).toBeTruthy();
+    expect(user?.access_token).toBeNull();
+    expect(onNewAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "ann@example.com", buildNotes: true, dest: "dropbox" }),
+    );
+  });
+
+  it("makes no account without the terms tick", async () => {
+    const db = sqliteD1(MIGRATIONS);
+    dropboxStub();
+    const res = await dropboxHandler(
+      callbackReq({ code: "c", state: NONCE }, `dbx_state=${NONCE}.0000`),
+      { cfg, db },
+    );
+    expect(res.headers.get("Location")).toBe("/app?dropbox=terms");
+    expect(await new UsersDB(db).getUser("ann@example.com")).toBeNull();
+  });
+
+  it("a grant without the write scope is a sign-in Karl can't use", async () => {
+    const db = sqliteD1(MIGRATIONS);
+    stubFetch((url) =>
+      url.hostname === "api.dropboxapi.com" && url.pathname === "/oauth2/token"
+        ? json({ access_token: "at", token_type: "bearer", expires_in: 14400, refresh_token: "rt", scope: "account_info.read files.content.read" })
+        : undefined,
+    );
+    const res = await dropboxHandler(
+      callbackReq({ code: "c", state: NONCE }, `dbx_state=${NONCE}.1000`),
+      { cfg, db },
+    );
+    expect(res.headers.get("Location")).toBe("/app?dropbox=no_write_scope");
+    expect(await new UsersDB(db).getUser("ann@example.com")).toBeNull();
+  });
+
+  it("connect from the account page needs the same address on both sides", async () => {
+    const db = sqliteD1(MIGRATIONS);
+    await new UsersDB(db).addUser({ email: "bob@example.com", login: "claude-bob-abc123", session_id: "s1" });
+    dropboxStub();
+    const res = await dropboxHandler(
+      callbackReq({ code: "c", state: NONCE }, `dbx_state=${NONCE}.0010; sid=s1`),
+      { cfg, db },
+    );
+    expect(res.headers.get("Location")).toBe("/app?dropbox=email_mismatch");
+    expect((await new UsersDB(db).getUser("bob@example.com"))?.storage).toBe("gdrive");
+  });
+
+  it("connect from the account page switches a Google account to Dropbox", async () => {
+    const db = sqliteD1(MIGRATIONS);
+    await new UsersDB(db).addUser({ email: "ann@example.com", login: "claude-ann-abc123", session_id: "s1" });
+    dropboxStub();
+    const res = await dropboxHandler(
+      callbackReq({ code: "c", state: NONCE }, `dbx_state=${NONCE}.0010; sid=s1`),
+      { cfg, db },
+    );
+    expect(res.headers.get("Location")).toBe("/app?dropbox=connected");
+    expect((await new UsersDB(db).getUser("ann@example.com"))?.storage).toBe("dropbox");
+  });
+
+  it("signs in an existing Dropbox account as 'existing'", async () => {
+    const db = sqliteD1(MIGRATIONS);
+    await new UsersDB(db).addUser({ email: "ann@example.com", login: "claude-ann-abc123" });
+    dropboxStub();
+    const res = await dropboxHandler(
+      callbackReq({ code: "c", state: NONCE }, `dbx_state=${NONCE}.1000`),
+      { cfg, db },
+    );
+    expect(res.headers.get("Location")).toBe("/app?dropbox=existing");
   });
 });

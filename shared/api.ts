@@ -30,6 +30,8 @@ export const ApiPaths = {
   githubRepos: api("github/repos"),
   githubRepo: api("github/repo"),
   storageDrive: api("storage/drive"),
+  dropboxStart: api("dropbox/start"),
+  dropboxCallback: api("dropbox/callback"),
 } as const;
 
 /** `POST /api/github/repo`: save to this repo (decisions/0016). */
@@ -169,6 +171,8 @@ export interface SessionStatus {
   signedIn: boolean;
   /** True when this deployment offers GitHub (decisions/0016). */
   githubAvailable?: boolean;
+  /** True when this deployment offers Dropbox (phase 5). */
+  dropboxAvailable?: boolean;
 }
 
 /** Where `/api/github/start` sends the user, with what they ticked. */
@@ -179,6 +183,16 @@ export function gitHubStartUrl(v: { terms?: boolean; notes?: boolean; connect?: 
   if (v.connect) q.set("connect", "1");
   const s = q.toString();
   return s ? `${ApiPaths.githubStart}?${s}` : ApiPaths.githubStart;
+}
+
+/** Where `/api/dropbox/start` sends the user, with what they ticked. */
+export function dropboxStartUrl(v: { terms?: boolean; notes?: boolean; connect?: boolean }): string {
+  const q = new URLSearchParams();
+  if (v.terms) q.set("terms", "1");
+  if (v.notes) q.set("notes", "1");
+  if (v.connect) q.set("connect", "1");
+  const s = q.toString();
+  return s ? `${ApiPaths.dropboxStart}?${s}` : ApiPaths.dropboxStart;
 }
 
 export function isSessionStatus(value: unknown): value is SessionStatus {
@@ -330,6 +344,8 @@ export interface ActiveSession {
   githubRepo?: string | null;
   /** True when this deployment has the GitHub App configured. */
   githubAvailable?: boolean;
+  /** True when this deployment has the Dropbox App configured. */
+  dropboxAvailable?: boolean;
 }
 
 export function isActiveSession(value: unknown): value is ActiveSession {
