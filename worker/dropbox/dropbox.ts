@@ -6,6 +6,7 @@ import {
   type StoredFile,
   readTruncated,
 } from "../storage/types";
+import { mailPath, slugify } from "../storage/path";
 
 const API = "https://api.dropboxapi.com";
 const CONTENT_API = "https://content.dropboxapi.com";
@@ -13,25 +14,9 @@ const CONTENT_API = "https://content.dropboxapi.com";
 /** The subfolder Karl writes into, inside Dropbox's app folder. */
 const FOLDER = "dearkarl";
 
-/** ASCII slug of a subject, the same rule as GitHub (worker/storage/github.ts). */
-export function slugify(subject: string): string {
-  return (
-    subject
-      .normalize("NFKD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[łŁ]/g, "l")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "no-subject"
-  );
-}
-
-/** Path inside the app folder: `dearkarl/<stamp>-<slug>.md`. */
-export function mailPath(subject: string | undefined, at: Date): string {
-  const stamp = at.toISOString().replace(/[:T]/g, "-").slice(0, 19);
-  return `${FOLDER}/${stamp}-${slugify(subject ?? "")}.md`;
-}
+// Re-exported for tests and callers that imported them from here before the
+// helpers moved to storage/path.ts.
+export { mailPath, slugify };
 
 export class DropboxStore implements Store {
   readonly provider = "dropbox" as const;
@@ -106,7 +91,7 @@ export class DropboxStore implements Store {
 
   async save(mail: MailToSave): Promise<void> {
     await this.#rootFolderId();
-    const path = mailPath(mail.subject, mail.receivedAt);
+    const path = mailPath(FOLDER, mail.subject, mail.receivedAt);
     await this.#upload(`/${path}`, mail.markdown);
   }
 

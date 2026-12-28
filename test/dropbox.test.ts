@@ -163,7 +163,7 @@ describe("file naming and format", () => {
     expect(slugify("")).toBe("no-subject");
   });
   it("puts each mail in dearkarl/ with a timestamp", () => {
-    expect(mailPath("Hello there", new Date("2026-12-02T10:04:05Z"))).toBe(
+    expect(mailPath("dearkarl", "Hello there", new Date("2026-12-02T10:04:05Z"))).toBe(
       "dearkarl/2026-12-02-10-04-05-hello-there.md",
     );
   });

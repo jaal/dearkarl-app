@@ -13,29 +13,20 @@ import {
   StoreRefusedError,
   readTruncated,
 } from "./types";
+import { mailPath, slugify } from "./path";
 
 /** The directory MVP1 used; the /inbox skill and session hook look here. */
 export const INBOX_DIR = "inbox";
 const MIME = "text/markdown";
 
-/** ASCII slug of a subject, the MVP1 rule (self-hosted/worker/worker.js). */
-export function slugify(subject: string): string {
-  return (
-    subject
-      .normalize("NFKD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[łŁ]/g, "l")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "no-subject"
-  );
+/** inbox/<stamp>-<slug>.md — the shared rule lives in path.ts. */
+export function inboxPath(subject: string | undefined, at: Date): string {
+  return mailPath(INBOX_DIR, subject, at);
 }
 
-export function inboxPath(subject: string | undefined, at: Date): string {
-  const stamp = at.toISOString().replace(/[:T]/g, "-").slice(0, 19);
-  return `${INBOX_DIR}/${stamp}-${slugify(subject ?? "")}.md`;
-}
+// Re-exported for tests and callers that imported it from here before the
+// helper moved to storage/path.ts.
+export { slugify };
 
 /**
  * The file as MVP1 wrote it: frontmatter written by us, then the mail inside
