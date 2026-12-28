@@ -17,7 +17,9 @@ function Address(props: {
       ? "the inbox folder of your GitHub repo"
       : props.storage === "dropbox"
         ? "the dearkarl folder in your Dropbox"
-        : "your Drive folder";
+        : props.storage === "microsoft"
+          ? "the dearkarl folder in your OneDrive"
+          : "your Drive folder";
 
 
   return (
@@ -57,7 +59,7 @@ function Address(props: {
           <p className="small" style={{ marginBottom: 0 }}>
             That is the address you signed in with. Mail from anywhere else is
             turned away before it reaches your{" "}
-            {props.storage === "github" ? "repo" : props.storage === "dropbox" ? "Dropbox" : "Drive"}.
+            {props.storage === "github" ? "repo" : props.storage === "dropbox" ? "Dropbox" : props.storage === "microsoft" ? "OneDrive" : "Drive"}.
           </p>
         </div>
 

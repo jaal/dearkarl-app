@@ -92,6 +92,11 @@ export function ApiTokens(props: { storage?: "gdrive" | "github" | "dropbox" | "
             Your AI reads the files in the <code>dearkarl</code> folder of your
             Dropbox through MCP — read-only, nothing else in your Dropbox.
           </>
+        ) : props.storage === "microsoft" ? (
+          <>
+            Your AI reads the files in the <code>dearkarl</code> folder of your
+            OneDrive through MCP — read-only, nothing else in your OneDrive.
+          </>
         ) : (
           <>
             Your AI reads the files in your <code>dearkarl</code> Drive folder

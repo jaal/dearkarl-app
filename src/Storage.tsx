@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import style from "./App.module.css";
-import { ApiPaths, dropboxStartUrl, gitHubStartUrl } from "../shared/api";
+import { ApiPaths, dropboxStartUrl, gitHubStartUrl, microsoftStartUrl } from "../shared/api";
 import { listGitHubRepos, pickGitHubRepo, switchToDrive } from "./server";
 
 /**
@@ -54,7 +54,9 @@ export function Storage(props: {
       ? "Your GitHub repo"
       : props.storage === "dropbox"
         ? "Your Dropbox folder"
-        : "Your Drive folder";
+        : props.storage === "microsoft"
+          ? "Your OneDrive folder"
+          : "Your Drive folder";
 
   return (
     <>
@@ -70,6 +72,8 @@ export function Storage(props: {
               "None picked yet"
             )
           ) : props.storage === "dropbox" ? (
+            <span className="mono-inline">dearkarl</span>
+          ) : props.storage === "microsoft" ? (
             <span className="mono-inline">dearkarl</span>
           ) : (
             <a href={ApiPaths.driveFolder} target="_blank" rel="noopener">
@@ -162,6 +166,22 @@ export function Storage(props: {
           </span>
           <a className="btn ghost" data-attr="storage-dropbox-connect" href={dropboxStartUrl({ connect: true })}>
             Connect Dropbox
+          </a>
+        </div>
+      )}
+      {props.storage !== "microsoft" && props.microsoftAvailable && (
+        <div className="rowitem">
+          <span>
+            <span className="v">Save to Microsoft instead</span>
+            <br />
+            <span className="small">
+              Karl saves into a dearkarl folder in your OneDrive app folder,
+              and nothing else there. Files already in Drive, GitHub or Dropbox
+              stay where they are.
+            </span>
+          </span>
+          <a className="btn ghost" data-attr="storage-microsoft-connect" href={microsoftStartUrl({ connect: true })}>
+            Connect Microsoft
           </a>
         </div>
       )}

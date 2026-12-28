@@ -158,6 +158,10 @@ function Connect(props: {
                 <>
                   your Dropbox folder <code>dearkarl</code>
                 </>
+              ) : props.storage === "microsoft" ? (
+                <>
+                  your OneDrive folder <code>dearkarl</code>
+                </>
               ) : (
                 <>
                   your Drive folder <code>dearkarl</code>

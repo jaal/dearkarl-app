@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import GitHubIcon from "./GitHubIcon";
 import DropboxIcon from "./DropboxIcon";
+import MicrosoftIcon from "./MicrosoftIcon";
 import { Steps } from "./Steps";
 import style from "./App.module.css";
 import {
@@ -17,7 +18,7 @@ import {
   DRIVE_SCOPE_MISSING,
 } from "./server";
 import Account from "./Account";
-import { dropboxStartUrl, gitHubStartUrl } from "../shared/api";
+import { dropboxStartUrl, gitHubStartUrl, microsoftStartUrl } from "../shared/api";
 import Address from "./Address";
 import Connect from "./Connect";
 import CheckForMail from "./CheckForMail";
@@ -99,6 +100,23 @@ const DROPBOX_NOTICES: Record<string, string> = {
   connected: "Dropbox connected. Karl now saves your mail to the dearkarl folder.",
 };
 
+/**
+ * What /api/microsoft/callback came back with (worker/api/microsoft.ts). A "_new"
+ * ending means an account was just made: it starts onboarding.
+ */
+const MICROSOFT_ERRORS: Record<string, string> = {
+  failed: "Microsoft sign-in didn't go through. Please try again.",
+  cancelled: "Microsoft sign-in was cancelled. Nothing was changed.",
+  terms: TERMS_MISSING_MESSAGE,
+  no_write_scope:
+    "Microsoft didn't grant Karl the folder-scoped access it needs. Try again and allow the OneDrive folder access on Microsoft's screen.",
+  email_mismatch:
+    "Your Microsoft account's email isn't the one you're signed in with here, so Microsoft wasn't connected.",
+};
+const MICROSOFT_NOTICES: Record<string, string> = {
+  connected: "Microsoft connected. Karl now saves your mail to the dearkarl folder.",
+};
+
 /** Reads ?dropbox=… once and removes it from the address bar. */
 function takeDropboxOutcome(): string | null {
   try {
@@ -120,6 +138,20 @@ function takeGitHubOutcome(): string | null {
     const v = url.searchParams.get("github");
     if (v === null) return null;
     url.searchParams.delete("github");
+    window.history.replaceState({}, "", url.pathname + url.search);
+    return v;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads ?microsoft=… once and removes it from the address bar. */
+function takeMicrosoftOutcome(): string | null {
+  try {
+    const url = new URL(window.location.href);
+    const v = url.searchParams.get("microsoft");
+    if (v === null) return null;
+    url.searchParams.delete("microsoft");
     window.history.replaceState({}, "", url.pathname + url.search);
     return v;
   } catch {
@@ -280,6 +312,7 @@ function App(props: {
   const [microsoftAvailable, setMicrosoftAvailable] = useState(false);
   const [githubNotice, setGithubNotice] = useState("");
   const [dropboxNotice, setDropboxNotice] = useState("");
+  const [microsoftNotice, setMicrosoftNotice] = useState("");
 
   const goToAccount = () => {
     setStage("account");
@@ -324,6 +357,16 @@ function App(props: {
       return;
     }
     navigateTo(dropboxStartUrl({ terms: true, notes: newsletter }));
+  };
+
+  /** The sign-up screen's Microsoft button: same gate, then off to Microsoft. */
+  const signUpMicrosoft = () => {
+    if (!acceptedTerms) {
+      setNudge(true);
+      termsBox.current?.focus();
+      return;
+    }
+    navigateTo(microsoftStartUrl({ terms: true, notes: newsletter }));
   };
 
   /** The sign-up screen's button: remember both boxes, then go to Google. */
@@ -443,6 +486,21 @@ function App(props: {
         goToAccount();
       }
     }
+    const ms = takeMicrosoftOutcome();
+    if (ms !== null) {
+      const base = ms.replace(/_new$/, "");
+      if (MICROSOFT_ERRORS[base]) setError(MICROSOFT_ERRORS[base]);
+      else if (base === "existing") {
+        setExistingAccount(true);
+        goToAccount();
+      } else if (base === "new") {
+        setStage("address");
+        writeSession(STAGE_KEY, "address");
+      } else if (MICROSOFT_NOTICES[base]) {
+        setMicrosoftNotice(MICROSOFT_NOTICES[base]);
+        goToAccount();
+      }
+    }
     // One-shot flags only ever switch a notice on: StrictMode runs this twice
     // in development, and the second run finds them already taken.
     if (takeFlag(ACCOUNT_DELETED_KEY)) setAccountDeleted(true);
@@ -545,11 +603,21 @@ function App(props: {
 
             <div className="card narrow">
               <h1>
-                {githubAvailable
-                  ? "Sign in with Google or GitHub"
-                  : dropboxAvailable
-                    ? "Sign in with Google or Dropbox"
-                    : "Sign in with Google"}
+                {githubAvailable && dropboxAvailable && microsoftAvailable
+                  ? "Sign in with Google, GitHub, Dropbox or Microsoft"
+                  : githubAvailable && dropboxAvailable
+                    ? "Sign in with Google, GitHub or Dropbox"
+                    : githubAvailable && microsoftAvailable
+                      ? "Sign in with Google, GitHub or Microsoft"
+                      : dropboxAvailable && microsoftAvailable
+                        ? "Sign in with Google, Dropbox or Microsoft"
+                        : githubAvailable
+                          ? "Sign in with Google or GitHub"
+                          : dropboxAvailable
+                            ? "Sign in with Google or Dropbox"
+                            : microsoftAvailable
+                              ? "Sign in with Google or Microsoft"
+                              : "Sign in with Google"}
               </h1>
 
               <ul className="fence">
@@ -588,6 +656,17 @@ function App(props: {
                     <span>
                       With Dropbox instead: <b>the dearkarl folder</b>, and
                       nothing else in your Dropbox.
+                    </span>
+                  </li>
+                )}
+                {microsoftAvailable && (
+                  <li>
+                    <span className="ic yes">
+                      <CheckIcon />
+                    </span>
+                    <span>
+                      With Microsoft instead: <b>the dearkarl folder</b> in your
+                      OneDrive app folder, and nothing else.
                     </span>
                   </li>
                 )}
@@ -649,6 +728,20 @@ function App(props: {
                     >
                       <DropboxIcon />
                       Continue with Dropbox
+                    </button>
+                  )}
+                  {microsoftAvailable && (
+                    <button
+                      className={acceptedTerms ? "btn" : "btn is-off"}
+                      data-attr="signup-microsoft"
+                      onClick={signUpMicrosoft}
+                      disabled={busy}
+                      aria-disabled={!acceptedTerms}
+                      aria-describedby={acceptedTerms ? undefined : "terms-tip"}
+                      style={{ marginLeft: 8 }}
+                    >
+                      <MicrosoftIcon />
+                      Continue with Microsoft
                     </button>
                   )}
                   {!acceptedTerms && (
@@ -756,10 +849,12 @@ function App(props: {
             onStorageChanged={() => {
               setGithubNotice("");
               setDropboxNotice("");
+              setMicrosoftNotice("");
               init();
             }}
             notice={githubNotice}
             dropboxNotice={dropboxNotice}
+            microsoftNotice={microsoftNotice}
             error={error}
             busy={busy}
             onLogout={logoutGoogle}
