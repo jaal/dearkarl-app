@@ -28,6 +28,12 @@ import {
   fakeDropbox,
   stubDropboxPage,
 } from "./stubDropbox";
+import {
+  fakeMicrosoft,
+  microsoftDashboard,
+  microsoftStateFor,
+  stubMicrosoftPage,
+} from "./stubMicrosoft";
 
 type DriveItem = {
   id: string;
@@ -218,6 +224,12 @@ function install() {
     ) {
       return fakeDropbox(url, init);
     }
+    if (
+      url.hostname === "login.microsoftonline.com" ||
+      url.hostname === "graph.microsoft.com"
+    ) {
+      return fakeMicrosoft(url, init);
+    }
     if (url.hostname === "api.elasticemail.com") {
       const body = JSON.parse(String(init?.body ?? "{}"));
       const html =
@@ -333,7 +345,8 @@ ${note ? `<p><b>${esc(note)}</b></p>` : ""}
 <h2>Outbox (Elastic) — ${state.outbox.length}</h2>${outbox || "<p>Empty.</p>"}
 <h2>Drive</h2>${drives || "<p>Empty.</p>"}
 <h2>GitHub</h2>${gitHubDashboard()}
-<h2>Dropbox</h2>${dropboxDashboard()}`,
+<h2>Dropbox</h2>${dropboxDashboard()}
+<h2>Microsoft</h2>${microsoftDashboard()}`,
   );
 }
 
@@ -351,6 +364,7 @@ function stateFor(raw: string): Response {
     drive: files,
     github: gitHubStateFor(email),
     dropbox: dropboxStateFor(email),
+    microsoft: microsoftStateFor(email),
   });
 }
 
@@ -442,6 +456,10 @@ export async function handleStub(
   }
   if (url.pathname.startsWith("/api/stub/dropbox/")) {
     const res = await stubDropboxPage(request, url);
+    if (res) return res;
+  }
+  if (url.pathname.startsWith("/api/stub/microsoft/")) {
+    const res = await stubMicrosoftPage(request, url);
     if (res) return res;
   }
 
