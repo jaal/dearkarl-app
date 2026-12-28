@@ -161,6 +161,7 @@ describe("/api/active", () => {
       githubRepo: null,
       githubAvailable: false,
       dropboxAvailable: false,
+      microsoftAvailable: false,
     });
   });
 });

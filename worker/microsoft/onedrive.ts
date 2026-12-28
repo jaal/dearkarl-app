@@ -90,7 +90,7 @@ export class MicrosoftStore implements Store {
 
   /** The folder's children, or [] when it's not there yet. */
   async #children(): Promise<Array<Record<string, unknown>>> {
-    const folderId = await this.#rootFolderId();
+    await this.#rootFolderId();
     const res = await fetch(
       `${APPEROOT}:/${FOLDER}:/children?$select=id,name,size,lastModifiedDateTime,file`,
       { headers: this.#headers() },

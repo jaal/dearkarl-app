@@ -97,10 +97,11 @@ function Account(props: {
   /** False when Karl cannot save to their storage right now. */
   driveConnected?: boolean;
   /** Where mail is saved (decisions/0016). */
-  storage?: "gdrive" | "github" | "dropbox";
+  storage?: "gdrive" | "github" | "dropbox" | "microsoft";
   githubRepo?: string | null;
   githubAvailable?: boolean;
   dropboxAvailable?: boolean;
+  microsoftAvailable?: boolean;
   /** Storage changed on this page: reload the session. */
   onStorageChanged?: () => void;
   error?: string;
@@ -259,6 +260,7 @@ function Account(props: {
           githubRepo={props.githubRepo ?? null}
           githubAvailable={props.githubAvailable === true}
           dropboxAvailable={props.dropboxAvailable === true}
+          microsoftAvailable={props.microsoftAvailable === true}
           onChanged={() => props.onStorageChanged?.()}
         />
         <div className="rowitem">

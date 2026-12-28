@@ -19,6 +19,8 @@ vi.mock("../src/server", () => ({
   getGitHubAvailable: vi.fn().mockResolvedValue(false),
   // Dropbox off, same reason (phase 6).
   getDropboxAvailable: vi.fn().mockResolvedValue(false),
+  // Microsoft off, same reason (phase 3).
+  getMicrosoftAvailable: vi.fn().mockResolvedValue(false),
   logout: vi.fn(),
   requestToken: vi.fn(),
   deleteAccount: vi.fn(),

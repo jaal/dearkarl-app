@@ -6,19 +6,25 @@ import { readGitHubApp } from "../github/app";
 import { getValidDropboxToken } from "../dropbox/token";
 import DropboxToken from "../dropbox/token";
 import { readDropboxApp } from "../dropbox/app";
+import { readMicrosoftApp } from "../microsoft/app";
+import { getValidMicrosoftToken } from "../microsoft/token";
+import MicrosoftToken from "../microsoft/token";
 import { GoogleDriveStore } from "./gdrive";
 import { GitHubStore } from "./github";
 import { DropboxStore } from "../dropbox/dropbox";
+import { MicrosoftStore } from "../microsoft/onedrive";
 import type { StorageProvider, Store } from "./types";
 
 export * from "./types";
 export { GoogleDriveStore } from "./gdrive";
 export { GitHubStore } from "./github";
 export { DropboxStore } from "../dropbox/dropbox";
+export { MicrosoftStore } from "../microsoft/onedrive";
 
 export function providerOf(user: UserTableRow): StorageProvider {
   if (user.storage === "github") return "github";
   if (user.storage === "dropbox") return "dropbox";
+  if (user.storage === "microsoft") return "microsoft";
   return "gdrive";
 }
 
@@ -50,6 +56,12 @@ export async function openStore(user: UserTableRow, deps: StoreDeps): Promise<St
     const accessToken = await getValidDropboxToken(user, new DropboxToken(cfg), deps.db);
     return accessToken ? new DropboxStore(accessToken) : null;
   }
+  if (providerOf(user) === "microsoft") {
+    const cfg = readMicrosoftApp(deps.env);
+    if (!cfg) return null;
+    const accessToken = await getValidMicrosoftToken(user, new MicrosoftToken(cfg), deps.db);
+    return accessToken ? new MicrosoftStore(accessToken) : null;
+  }
   const accessToken = await getValidToken(user, deps.google, deps.db);
   return accessToken ? new GoogleDriveStore(accessToken) : null;
 }
@@ -59,5 +71,6 @@ export function destinationLabel(user: UserTableRow): string {
   if (providerOf(user) === "github")
     return `your GitHub repo ${user.gh_repo ?? ""}`.trim();
   if (providerOf(user) === "dropbox") return "your Dropbox folder dearkarl";
+  if (providerOf(user) === "microsoft") return "your OneDrive folder dearkarl";
   return "your Google Drive folder dearkarl";
 }

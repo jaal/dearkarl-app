@@ -10,6 +10,7 @@ import {
   getLoginUrl,
   getGitHubAvailable,
   getDropboxAvailable,
+  getMicrosoftAvailable,
   logout,
   requestToken,
   TERMS_NOT_ACCEPTED,
@@ -272,10 +273,11 @@ function App(props: {
   const [accountDeleted, setAccountDeleted] = useState(false);
   const [driveMissing, setDriveMissing] = useState(false);
   const [driveConnected, setDriveConnected] = useState(true);
-  const [storage, setStorage] = useState<"gdrive" | "github" | "dropbox">("gdrive");
+  const [storage, setStorage] = useState<"gdrive" | "github" | "dropbox" | "microsoft">("gdrive");
   const [githubRepo, setGithubRepo] = useState<string | null>(null);
   const [githubAvailable, setGithubAvailable] = useState(false);
   const [dropboxAvailable, setDropboxAvailable] = useState(false);
+  const [microsoftAvailable, setMicrosoftAvailable] = useState(false);
   const [githubNotice, setGithubNotice] = useState("");
   const [dropboxNotice, setDropboxNotice] = useState("");
 
@@ -469,6 +471,7 @@ function App(props: {
       setGithubRepo(session.githubRepo ?? null);
       setGithubAvailable(session.githubAvailable === true);
       setDropboxAvailable(session.dropboxAvailable === true);
+      setMicrosoftAvailable(session.microsoftAvailable === true);
       if (takeFlag(RECONNECTED_KEY) && session.driveConnected !== false)
         setReconnected(true);
       if (takeFlag(EXISTING_ACCOUNT_KEY)) setExistingAccount(true);
@@ -478,6 +481,7 @@ function App(props: {
       setKarlEmail("");
       setGithubAvailable(await getGitHubAvailable());
       setDropboxAvailable(await getDropboxAvailable());
+      setMicrosoftAvailable(await getMicrosoftAvailable());
     }
     setLoading(false);
   };
@@ -748,6 +752,7 @@ function App(props: {
             githubRepo={githubRepo}
             githubAvailable={githubAvailable}
             dropboxAvailable={dropboxAvailable}
+            microsoftAvailable={microsoftAvailable}
             onStorageChanged={() => {
               setGithubNotice("");
               setDropboxNotice("");

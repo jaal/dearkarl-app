@@ -47,7 +47,7 @@ function CopyTickIcon() {
 
 function Connect(props: {
   /** Where mail is saved (decisions/0016). Absent = Google Drive. */
-  storage?: "gdrive" | "github" | "dropbox";
+  storage?: "gdrive" | "github" | "dropbox" | "microsoft";
   githubRepo?: string | null;
   karlEmail: string;
   userEmail: string;

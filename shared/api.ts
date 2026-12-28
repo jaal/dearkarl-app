@@ -32,6 +32,8 @@ export const ApiPaths = {
   storageDrive: api("storage/drive"),
   dropboxStart: api("dropbox/start"),
   dropboxCallback: api("dropbox/callback"),
+  microsoftStart: api("microsoft/start"),
+  microsoftCallback: api("microsoft/callback"),
 } as const;
 
 /** `POST /api/github/repo`: save to this repo (decisions/0016). */
@@ -173,6 +175,8 @@ export interface SessionStatus {
   githubAvailable?: boolean;
   /** True when this deployment offers Dropbox (phase 5). */
   dropboxAvailable?: boolean;
+  /** True when this deployment offers Microsoft (phase 3). */
+  microsoftAvailable?: boolean;
 }
 
 /** Where `/api/github/start` sends the user, with what they ticked. */
@@ -193,6 +197,16 @@ export function dropboxStartUrl(v: { terms?: boolean; notes?: boolean; connect?:
   if (v.connect) q.set("connect", "1");
   const s = q.toString();
   return s ? `${ApiPaths.dropboxStart}?${s}` : ApiPaths.dropboxStart;
+}
+
+/** Where `/api/microsoft/start` sends the user, with what they ticked. */
+export function microsoftStartUrl(v: { terms?: boolean; notes?: boolean; connect?: boolean }): string {
+  const q = new URLSearchParams();
+  if (v.terms) q.set("terms", "1");
+  if (v.notes) q.set("notes", "1");
+  if (v.connect) q.set("connect", "1");
+  const s = q.toString();
+  return s ? `${ApiPaths.microsoftStart}?${s}` : ApiPaths.microsoftStart;
 }
 
 export function isSessionStatus(value: unknown): value is SessionStatus {
@@ -339,13 +353,15 @@ export interface ActiveSession {
   /** False when Karl can no longer save to their storage. Absent = true. */
   driveConnected?: boolean;
   /** Where mail is saved (decisions/0016). Absent = Google Drive. */
-  storage?: "gdrive" | "github" | "dropbox";
+  storage?: "gdrive" | "github" | "dropbox" | "microsoft";
   /** `owner/name` of the repo, or null while none is picked. */
   githubRepo?: string | null;
   /** True when this deployment has the GitHub App configured. */
   githubAvailable?: boolean;
   /** True when this deployment has the Dropbox App configured. */
   dropboxAvailable?: boolean;
+  /** True when this deployment has the Microsoft App configured. */
+  microsoftAvailable?: boolean;
 }
 
 export function isActiveSession(value: unknown): value is ActiveSession {

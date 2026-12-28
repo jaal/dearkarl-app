@@ -10,10 +10,11 @@ import { listGitHubRepos, pickGitHubRepo, switchToDrive } from "./server";
  * switches between the connected ones.
  */
 export function Storage(props: {
-  storage: "gdrive" | "github" | "dropbox";
+  storage: "gdrive" | "github" | "dropbox" | "microsoft";
   githubRepo: string | null;
   githubAvailable: boolean;
   dropboxAvailable: boolean;
+  microsoftAvailable: boolean;
   onChanged: () => void;
 }): React.JSX.Element {
   const [repos, setRepos] = useState<Array<{ id: number; full_name: string }> | null>(null);

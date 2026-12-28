@@ -4,7 +4,9 @@ import ErrorResponse, { ApiErrors } from "./errors";
 import { getSid } from "./utils";
 import { type GitHubAppConfig, deleteInstallation } from "../github/app";
 import { type DropboxAppConfig } from "../dropbox/app";
+import { type MicrosoftAppConfig } from "../microsoft/app";
 import DropboxToken from "../dropbox/token";
+import MicrosoftToken from "../microsoft/token";
 
 interface TokenRevoker {
   revokeGoogleToken(token: string): Promise<void>;
@@ -22,6 +24,7 @@ export async function deleteAccountHandler(
   google: TokenRevoker,
   github: GitHubAppConfig | null = null,
   dropbox: DropboxAppConfig | null = null,
+  microsoft: MicrosoftAppConfig | null = null,
 ): Promise<Response> {
   if (request.method !== "POST")
     return new ErrorResponse(ApiErrors.InvalidRequest);
@@ -61,6 +64,16 @@ export async function deleteAccountHandler(
     }
   }
 
+  // phase 3: the Microsoft side. The user's OneDrive app folder stays theirs;
+  // we just drop our access to it.
+  if (microsoft && user.msft_refresh_token) {
+    try {
+      await new MicrosoftToken(microsoft).revoke(user.msft_refresh_token);
+    } catch {
+      // Already revoked or lapsed; nothing left to revoke.
+    }
+  }
+
   await usersDb.deleteAccount(user.email);
 
   return new Response(JSON.stringify({ deleted: true }), {
@@ -81,12 +94,13 @@ export async function sessionHandler(
   db: Env["DB"],
   githubAvailable = false,
   dropboxAvailable = false,
+  microsoftAvailable = false,
 ): Promise<Response> {
   const sid = getSid(request);
   const user = sid ? await new UsersDB(db).getUserBySid(sid) : null;
   const body: SessionStatus =
-    githubAvailable || dropboxAvailable
-      ? { signedIn: user !== null, githubAvailable, dropboxAvailable }
+    githubAvailable || dropboxAvailable || microsoftAvailable
+      ? { signedIn: user !== null, githubAvailable, dropboxAvailable, microsoftAvailable }
       : { signedIn: user !== null };
   return new Response(JSON.stringify(body), {
     status: 200,

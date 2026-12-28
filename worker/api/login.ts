@@ -30,7 +30,9 @@ import { tokenHandler } from "./tokens";
 import { addressHandler } from "./address";
 import { type GitHubAppConfig } from "../github/app";
 import { type DropboxAppConfig } from "../dropbox/app";
+import { type MicrosoftAppConfig } from "../microsoft/app";
 import DropboxToken, { getValidDropboxToken } from "../dropbox/token";
+import MicrosoftToken, { getValidMicrosoftToken } from "../microsoft/token";
 import { GitHubStore, providerOf } from "../storage";
 
 /** Session cookie lifetime when Google does not bound it: 30 days. */
@@ -63,7 +65,7 @@ export type NewAccount = {
   login: string;
   buildNotes: boolean;
   /** Where the account saves; Google sign-up = Drive. */
-  dest?: "gdrive" | "github" | "dropbox";
+  dest?: "gdrive" | "github" | "dropbox" | "microsoft";
 };
 
 export async function loginHandler(
@@ -77,6 +79,8 @@ export async function loginHandler(
   github: GitHubAppConfig | null = null,
   /** The Dropbox App, when this deployment has one (phase 5). */
   dropbox: DropboxAppConfig | null = null,
+  /** The Microsoft App, when this deployment has one (phase 3). */
+  microsoft: MicrosoftAppConfig | null = null,
 ) {
   // Token routes must be handled before getPayload: reading the body here would
   // consume it, and tokenHandler needs to parse the POST body itself.
@@ -94,10 +98,10 @@ export async function loginHandler(
     return analyticsObjectionHandler(request, db, analytics);
   }
   if (isSessionRequest(url)) {
-    return sessionHandler(request, db, github !== null, dropbox !== null);
+    return sessionHandler(request, db, github !== null, dropbox !== null, microsoft !== null);
   }
   if (isAccountDeleteRequest(url)) {
-    return deleteAccountHandler(request, db, new GoogleToken(secret), github, dropbox);
+    return deleteAccountHandler(request, db, new GoogleToken(secret), github, dropbox, microsoft);
   }
 
   const payload: RequestPayload | null = await getPayload(request);
@@ -256,6 +260,10 @@ export async function loginHandler(
       if (dropbox) {
         connected = (await getValidDropboxToken(user, new DropboxToken(dropbox), usersDb)) !== null;
       }
+    } else if (storage === "microsoft") {
+      if (microsoft) {
+        connected = (await getValidMicrosoftToken(user, new MicrosoftToken(microsoft), usersDb)) !== null;
+      }
     } else {
       connected = (await getValidToken(user, client, usersDb)) !== null;
     }
@@ -268,6 +276,7 @@ export async function loginHandler(
       githubRepo: user.gh_repo ?? null,
       githubAvailable: github !== null,
       dropboxAvailable: dropbox !== null,
+      microsoftAvailable: microsoft !== null,
     };
 
     return new Response(JSON.stringify(responsePayload), {

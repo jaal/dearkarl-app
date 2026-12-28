@@ -13,12 +13,13 @@ import { escapeHtml } from "../send-email";
 import { APP_URL, SITE_ORIGIN, SUPPORT_EMAIL } from "../../shared/urls";
 
 /** Where the account saves (decisions/0016). Never the repo name: Elastic would see it. */
-export type Destination = "gdrive" | "github" | "dropbox";
+export type Destination = "gdrive" | "github" | "dropbox" | "microsoft";
 
 const WHERE: Record<Destination, { short: string; folder: string }> = {
   gdrive: { short: "your Google Drive", folder: "the dearkarl folder on your Google Drive" },
   github: { short: "your GitHub repo", folder: "the inbox folder of your GitHub repo" },
   dropbox: { short: "your Dropbox", folder: "the dearkarl folder on your Dropbox" },
+  microsoft: { short: "your OneDrive", folder: "the dearkarl folder on your OneDrive" },
 };
 
 export interface EmailContent {
@@ -227,6 +228,20 @@ export function signInAgainEmail(dest: Destination = "gdrive"): EmailContent {
         footer(ACCOUNT_WHY),
       ),
     };
+  if (dest === "microsoft")
+    return {
+      subject: "Please reconnect Microsoft to DearKarl",
+      html: body(
+        p("Hi,"),
+        p(
+          "I couldn't save your email because I can no longer write to your OneDrive. Nothing was saved.",
+          "This happens when you remove DearKarl's access from your Microsoft account, or when it expires.",
+        ),
+        p(`Connect Microsoft again on ${link(APP_URL, "My account")}.`, "Then send the email once more."),
+        p("Karl"),
+        footer(ACCOUNT_WHY),
+      ),
+    };
   return {
     subject: "Please sign in to DearKarl again",
     html: body(
@@ -269,6 +284,20 @@ export function couldNotSaveEmail(dest: Destination = "gdrive"): EmailContent {
         p("I couldn't save your email to your Dropbox. Nothing was saved."),
         p(
           "Dropbox may be having trouble right now. Send the email again in a while.",
+          `If it keeps happening, write to ${mailto(CONTACT)}.`,
+        ),
+        p("Karl"),
+        footer(ACCOUNT_WHY),
+      ),
+    };
+  if (dest === "microsoft")
+    return {
+      subject: "I couldn't save your email",
+      html: body(
+        p("Hi,"),
+        p("I couldn't save your email to your OneDrive. Nothing was saved."),
+        p(
+          "OneDrive may be having trouble right now. Send the email again in a while.",
           `If it keeps happening, write to ${mailto(CONTACT)}.`,
         ),
         p("Karl"),

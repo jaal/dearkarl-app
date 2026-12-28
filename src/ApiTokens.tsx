@@ -33,7 +33,7 @@ function stillActive(token: string, tokens: ApiTokenSummary[]): boolean {
  * connector URL for Claude's apps, and the Personal Access Tokens behind the
  * line. One section, because the line is just a token wrapped in a command.
  */
-export function ApiTokens(props: { storage?: "gdrive" | "github" | "dropbox" } = {}): React.JSX.Element {
+export function ApiTokens(props: { storage?: "gdrive" | "github" | "dropbox" | "microsoft" } = {}): React.JSX.Element {
   const [tokens, setTokens] = useState<ApiTokenSummary[]>([]);
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState<number | null>(null);
