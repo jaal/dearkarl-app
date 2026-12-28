@@ -24,6 +24,13 @@ export interface UserTableRow {
   dbx_access_expires?: number | null;
   dbx_refresh_token?: string | null;
   dbx_refresh_expires?: number | null;
+  /** phase 3, Microsoft (see worker/microsoft/*): the account id and the user's
+      own tokens. Kept in dedicated columns, not the Google ones. */
+  msft_account_id?: string | null;
+  msft_access_token?: string | null;
+  msft_access_expires?: number | null;
+  msft_refresh_token?: string | null;
+  msft_refresh_expires?: number | null;
   /** GDPR art. 21 objection to the service events; NULL = none. */
   analytics_objected_at?: number | null;
 }
@@ -284,6 +291,82 @@ class UsersDB {
              dbx_access_expires = NULL,
              dbx_refresh_token = NULL,
              dbx_refresh_expires = NULL
+         WHERE email = ?`,
+      )
+      .bind(email)
+      .run();
+  }
+
+  /**
+   * Point the account at Microsoft OneDrive (phase 3, see worker/microsoft/*).
+   * The GitHub and Dropbox fields go with it, so one account has one
+   * destination (decisions/0016). The user's Microsoft tokens are stored here,
+   * in the msft_* columns; a Microsoft account has no Google refresh_token.
+   */
+  async setMicrosoftStorage(
+    email: string,
+    accountId: string | null,
+    accessToken: string | null,
+    accessExpires: number | null,
+    refreshToken: string | null,
+    refreshExpires: number | null,
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users
+         SET storage = 'microsoft',
+             gh_installation_id = NULL, gh_repo_id = NULL, gh_repo = NULL,
+             dbx_account_id = NULL, dbx_access_token = NULL,
+             dbx_access_expires = NULL, dbx_refresh_token = NULL,
+             dbx_refresh_expires = NULL,
+             msft_account_id = ?,
+             msft_access_token = ?,
+             msft_access_expires = ?,
+             msft_refresh_token = ?,
+             msft_refresh_expires = ?
+         WHERE email = ?`,
+      )
+      .bind(
+        accountId,
+        accessToken,
+        accessExpires,
+        refreshToken,
+        refreshExpires,
+        email,
+      )
+      .run();
+  }
+
+  /**
+   * Refresh a Microsoft access token in place. Only the access token and its
+   * expiry move; the refresh token and the account id are untouched, and a
+   * Microsoft account has no Google refresh_token.
+   */
+  async updateMicrosoftTokens(
+    email: string,
+    accessToken: string,
+    accessExpires: number,
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users
+         SET msft_access_token = ?, msft_access_expires = ?
+         WHERE email = ?`,
+      )
+      .bind(accessToken, accessExpires, email)
+      .run();
+  }
+
+  /** Microsoft is gone: clear its columns, e.g. when switching back to Drive. */
+  async clearMicrosoftStorage(email: string): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users
+         SET msft_account_id = NULL,
+             msft_access_token = NULL,
+             msft_access_expires = NULL,
+             msft_refresh_token = NULL,
+             msft_refresh_expires = NULL
          WHERE email = ?`,
       )
       .bind(email)
