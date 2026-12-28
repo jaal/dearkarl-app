@@ -106,6 +106,10 @@ export class MicrosoftStore implements Store {
   }
 
   async save(mail: MailToSave): Promise<void> {
+    // The `dearkarl` folder must exist before we put a file inside it; on a
+    // brand-new account it isn't there yet, so create it first (mirrors
+    // DropboxStore.save).
+    await this.#rootFolderId();
     const path = mailPath(FOLDER, mail.subject, mail.receivedAt);
     const res = await fetch(this.#url(path), {
       method: "PUT",
