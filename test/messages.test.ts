@@ -119,6 +119,22 @@ describe("mail copy", () => {
   });
 });
 
+describe("Dropbox mail copy (phase 7)", () => {
+  it("tells a Dropbox user to reconnect on the account page, not the Google link", () => {
+    const m = signInAgainEmail("dropbox");
+    expect(m.subject).toBe("Please reconnect Dropbox to DearKarl");
+    expect(m.html).toContain("I can no longer write to your Dropbox");
+    // The Google reconnect URL is never offered to a Dropbox account.
+    expect(m.html).not.toContain("/app/reconnect");
+  });
+
+  it("a generic cannot-save mail names Dropbox", () => {
+    const m = couldNotSaveEmail("dropbox");
+    expect(m.subject).toBe("I couldn't save your email");
+    expect(m.html).toContain("to your Dropbox");
+  });
+});
+
 describe("diagErrorSubject", () => {
   it("uses only the first line", () => {
     expect(diagErrorSubject("boom\nstack")).toBe("[DearKarl] Error: boom");

@@ -145,8 +145,8 @@ export async function emailHandler(
 
 /**
  * error_class for a failed save. ERROR_CLASSES is closed (decisions/0014) and
- * names Google failures only, so a GitHub failure is "unknown" until 0014 adds
- * a class for it. Never derived from the error's message.
+ * names Google failures only, so a GitHub or Dropbox failure is "unknown"
+ * until 0014 adds a class for them. Never derived from the error's message.
  */
 export function mailErrorClass(
   dest: StorageProvider,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DRIVE_HOME, driveFolderHandler, folderUrl } from "../worker/api/driveFolder";
+import { DRIVE_HOME, DROPBOX_HOME, driveFolderHandler, folderUrl, repoInboxUrl } from "../worker/api/driveFolder";
 
 const mocks = vi.hoisted(() => ({
   getUserBySid: vi.fn(),
@@ -58,5 +58,17 @@ describe("GET /api/drive/folder", () => {
     mocks.getRootFolderId.mockRejectedValue(new Error("boom"));
     const res = await driveFolderHandler(get(), "secret", {} as never);
     expect(res.headers.get("Location")).toBe(DRIVE_HOME);
+  });
+
+  it("redirects a GitHub account to inbox/ in its repo", async () => {
+    mocks.getUserBySid.mockResolvedValue({ email: "ann@example.com", storage: "github", gh_repo: "ann/notes" });
+    const res = await driveFolderHandler(get(), "secret", {} as never);
+    expect(res.headers.get("Location")).toBe(repoInboxUrl("ann/notes"));
+  });
+
+  it("redirects a Dropbox account to its app folder (no per-folder web id)", async () => {
+    mocks.getUserBySid.mockResolvedValue({ email: "ann@example.com", storage: "dropbox" });
+    const res = await driveFolderHandler(get(), "secret", {} as never);
+    expect(res.headers.get("Location")).toBe(DROPBOX_HOME);
   });
 });

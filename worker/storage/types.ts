@@ -5,9 +5,9 @@
  * in `openStore` and nowhere else.
  */
 
-export type StorageProvider = "gdrive" | "github";
+export type StorageProvider = "gdrive" | "github" | "dropbox";
 
-export const STORAGE_PROVIDERS: readonly StorageProvider[] = ["gdrive", "github"];
+export const STORAGE_PROVIDERS: readonly StorageProvider[] = ["gdrive", "github", "dropbox"];
 
 export function isStorageProvider(v: unknown): v is StorageProvider {
   return typeof v === "string" && (STORAGE_PROVIDERS as readonly string[]).includes(v);

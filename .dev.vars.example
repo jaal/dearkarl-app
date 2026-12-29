@@ -12,3 +12,8 @@ GITHUB_APP_CLIENT_ID=Iv1.stub
 GITHUB_APP_CLIENT_SECRET=stub
 GITHUB_APP_SLUG=dearkarl-stub
 GITHUB_APP_WEB_BASE=http://localhost:5173/api/stub/github
+# Dropbox, simulated by worker/dev/stubDropbox.ts (phase 8). Only the app id
+# and secret are Worker secrets; the local stub keeps these in .dev.vars.
+DROPBOX_CLIENT_ID=stub
+DROPBOX_CLIENT_SECRET=stub
+DROPBOX_WEB_BASE=http://localhost:5173/api/stub/dropbox

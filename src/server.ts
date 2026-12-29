@@ -72,6 +72,16 @@ export const getGitHubAvailable = async (): Promise<boolean> => {
   }
 };
 
+/** Whether this deployment offers Dropbox sign-in; false when unsure. */
+export const getDropboxAvailable = async (): Promise<boolean> => {
+  try {
+    const body = await (await fetch(ApiPaths.session)).json();
+    return isSessionStatus(body) && body.dropboxAvailable === true;
+  } catch {
+    return false;
+  }
+};
+
 /** Private repos the user's GitHub installation covers, or null on failure. */
 export const listGitHubRepos = async (): Promise<GitHubRepos["repos"] | null> => {
   try {

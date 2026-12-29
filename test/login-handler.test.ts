@@ -160,6 +160,7 @@ describe("/api/active", () => {
       storage: "gdrive",
       githubRepo: null,
       githubAvailable: false,
+      dropboxAvailable: false,
     });
   });
 });

@@ -26,14 +26,18 @@ writeFileSync(
     `REVIEWER_LOGIN="reviewer@e2e.example ${createHash("sha256").update("e2e-reviewer-password").digest("hex")}"\n`,
 );
 rmSync(STATE, { recursive: true, force: true });
+// `shell: true` so Node can run the extension-less `pnpm` shim on Windows
+// (a `pnpm`/`pnpm.cmd` in PATH isn't a real executable Node can spawnSync).
+// The args are fixed literals, so there is no injection surface.
 execFileSync(
   "pnpm",
   ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--local", "--persist-to", STATE],
-  { stdio: ["ignore", "ignore", "inherit"] },
+  { stdio: ["ignore", "ignore", "inherit"], shell: true },
 );
 
 const vite = spawn("pnpm", ["exec", "vite", "--port", String(PORT), "--strictPort"], {
   stdio: "inherit",
+  shell: true,
   env: { ...process.env, DK_E2E: "1", CLOUDFLARE_ENV: "e2e" },
 });
 const stop = () => vite.kill("SIGTERM");
