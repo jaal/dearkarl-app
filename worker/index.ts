@@ -17,6 +17,10 @@ import { notifyNewAccount } from "./api/welcome";
 import { workerAnalytics } from "./analytics";
 import { gitHubHandler, isGitHubPath } from "./api/github";
 import { readGitHubApp } from "./github/app";
+import { dropboxHandler, isDropboxPath } from "./api/dropbox";
+import { readDropboxApp } from "./dropbox/app";
+import { microsoftHandler, isMicrosoftPath } from "./api/microsoft";
+import { readMicrosoftApp } from "./microsoft/app";
 import GoogleToken from "./google/token";
 
 // /k/* is the first-party path to PostHog's EU cloud (src/analytics.ts):
@@ -87,6 +91,24 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
         analytics,
       });
     }
+    const dropbox = readDropboxApp(env);
+    if (isDropboxPath(url)) {
+      return await dropboxHandler(request, {
+        cfg: dropbox,
+        db: env.DB,
+        onNewAccount: (account) => ctx.waitUntil(notifyNewAccount(env, account)),
+        analytics,
+      });
+    }
+    const microsoft = readMicrosoftApp(env);
+    if (isMicrosoftPath(url)) {
+      return await microsoftHandler(request, {
+        cfg: microsoft,
+        db: env.DB,
+        onNewAccount: (account) => ctx.waitUntil(notifyNewAccount(env, account)),
+        analytics,
+      });
+    }
     if (url.pathname === ApiPaths.driveFolder) {
       return await driveFolderHandler(request, secret, env.DB);
     }
@@ -94,7 +116,7 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
       // Whoever deletes their account also cuts off every Claude connector.
       const sid = getSid(request);
       const user = sid ? await new UsersDB(env.DB).getUserBySid(sid) : null;
-      const res = await loginHandler(request, secret, env.DB, undefined, undefined, github);
+      const res = await loginHandler(request, secret, env.DB, undefined, undefined, github, dropbox, microsoft);
       if (res.ok && user) {
         ctx.waitUntil(revokeAllGrants(env, user.email).catch(() => {}));
         // Counted with no identifier, then everything keyed to the account
@@ -113,6 +135,8 @@ async function appFetch(request: Request, env: Env, ctx: ExecutionContext): Prom
       (account) => ctx.waitUntil(notifyNewAccount(env, account)),
       analytics,
       github,
+      dropbox,
+      microsoft,
     );
   } catch (error) {
     // Name and message only: a request body or address must never reach the logs.

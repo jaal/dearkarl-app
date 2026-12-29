@@ -5,13 +5,21 @@ import { formatKarlAddress } from "./karlAddress";
 
 function Address(props: {
   /** Where mail is saved (decisions/0016). Absent = Google Drive. */
-  storage?: "gdrive" | "github";
+  storage?: "gdrive" | "github" | "dropbox" | "microsoft";
   githubRepo?: string | null;
   karlEmail: string;
   userEmail: string;
   onNext: () => void;
 }): React.JSX.Element {
   const karlAddress = formatKarlAddress(props.karlEmail);
+  const destination =
+    props.storage === "github"
+      ? "the inbox folder of your GitHub repo"
+      : props.storage === "dropbox"
+        ? "the dearkarl folder in your Dropbox"
+        : props.storage === "microsoft"
+          ? "the dearkarl folder in your OneDrive"
+          : "your Drive folder";
 
 
   return (
@@ -31,11 +39,7 @@ function Address(props: {
 
         <p>
           Forward anything here. An article, a note you dictated on the way home,
-          a receipt. It shows up as a text file in{" "}
-          {props.storage === "github"
-            ? "the inbox folder of your GitHub repo"
-            : "your Drive folder"}{" "}
-          within seconds.
+          a receipt. It shows up as a text file in {destination} within seconds.
         </p>
 
         <div className="warn">
@@ -55,7 +59,7 @@ function Address(props: {
           <p className="small" style={{ marginBottom: 0 }}>
             That is the address you signed in with. Mail from anywhere else is
             turned away before it reaches your{" "}
-            {props.storage === "github" ? "repo" : "Drive"}.
+            {props.storage === "github" ? "repo" : props.storage === "dropbox" ? "Dropbox" : props.storage === "microsoft" ? "OneDrive" : "Drive"}.
           </p>
         </div>
 

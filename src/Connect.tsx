@@ -47,7 +47,7 @@ function CopyTickIcon() {
 
 function Connect(props: {
   /** Where mail is saved (decisions/0016). Absent = Google Drive. */
-  storage?: "gdrive" | "github";
+  storage?: "gdrive" | "github" | "dropbox" | "microsoft";
   githubRepo?: string | null;
   karlEmail: string;
   userEmail: string;
@@ -153,6 +153,14 @@ function Connect(props: {
                 <>
                   the <code>inbox</code> folder of{" "}
                   <code>{props.githubRepo ?? "your GitHub repo"}</code>
+                </>
+              ) : props.storage === "dropbox" ? (
+                <>
+                  your Dropbox folder <code>dearkarl</code>
+                </>
+              ) : props.storage === "microsoft" ? (
+                <>
+                  your OneDrive folder <code>dearkarl</code>
                 </>
               ) : (
                 <>

@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from "react";
 import style from "./App.module.css";
-import { ApiPaths, gitHubStartUrl } from "../shared/api";
+import { ApiPaths, dropboxStartUrl, gitHubStartUrl, microsoftStartUrl } from "../shared/api";
 import { listGitHubRepos, pickGitHubRepo, switchToDrive } from "./server";
 
 /**
- * Where Karl saves (decisions/0016): the Drive folder, or one private GitHub
- * repo. Says in plain words which one holds the mail (NN 2.3), lets a GitHub
- * user pick the repo, and switches between the two.
+ * Where Karl saves (decisions/0016): the Drive folder, one private GitHub
+ * repo, or the dearkarl folder in a Dropbox app folder. Says in plain words
+ * which one holds the mail (NN 2.3), lets a GitHub user pick the repo, and
+ * switches between the connected ones.
  */
 export function Storage(props: {
-  storage: "gdrive" | "github";
+  storage: "gdrive" | "github" | "dropbox" | "microsoft";
   githubRepo: string | null;
   githubAvailable: boolean;
+  dropboxAvailable: boolean;
+  microsoftAvailable: boolean;
   onChanged: () => void;
 }): React.JSX.Element {
   const [repos, setRepos] = useState<Array<{ id: number; full_name: string }> | null>(null);
@@ -46,10 +49,19 @@ export function Storage(props: {
     else setError("Could not switch to Google Drive. Please try again.");
   };
 
+  const folderLabel =
+    props.storage === "github"
+      ? "Your GitHub repo"
+      : props.storage === "dropbox"
+        ? "Your Dropbox folder"
+        : props.storage === "microsoft"
+          ? "Your OneDrive folder"
+          : "Your Drive folder";
+
   return (
     <>
       <div className="rowitem">
-        <span className="k">{props.storage === "github" ? "Your GitHub repo" : "Your Drive folder"}</span>
+        <span className="k">{folderLabel}</span>
         <span className="v">
           {props.storage === "github" ? (
             props.githubRepo ? (
@@ -59,6 +71,10 @@ export function Storage(props: {
             ) : (
               "None picked yet"
             )
+          ) : props.storage === "dropbox" ? (
+            <span className="mono-inline">dearkarl</span>
+          ) : props.storage === "microsoft" ? (
+            <span className="mono-inline">dearkarl</span>
           ) : (
             <a href={ApiPaths.driveFolder} target="_blank" rel="noopener">
               Open in Drive ↗
@@ -123,18 +139,49 @@ export function Storage(props: {
         </p>
       )}
 
-      {props.storage === "gdrive" && props.githubAvailable && (
+      {props.storage !== "github" && props.githubAvailable && (
         <div className="rowitem">
           <span>
             <span className="v">Save to GitHub instead</span>
             <br />
             <span className="small">
               Karl saves into one private repo you pick, and nothing else on
-              your GitHub. Files already in Drive stay there.
+              your GitHub. Files already in Drive or Dropbox stay there.
             </span>
           </span>
           <a className="btn ghost" data-attr="storage-github-connect" href={gitHubStartUrl({ connect: true })}>
             Connect GitHub
+          </a>
+        </div>
+      )}
+      {props.storage !== "dropbox" && props.dropboxAvailable && (
+        <div className="rowitem">
+          <span>
+            <span className="v">Save to Dropbox instead</span>
+            <br />
+            <span className="small">
+              Karl saves into a dearkarl folder in your Dropbox, and nothing
+              else there. Files already in Drive or GitHub stay where they are.
+            </span>
+          </span>
+          <a className="btn ghost" data-attr="storage-dropbox-connect" href={dropboxStartUrl({ connect: true })}>
+            Connect Dropbox
+          </a>
+        </div>
+      )}
+      {props.storage !== "microsoft" && props.microsoftAvailable && (
+        <div className="rowitem">
+          <span>
+            <span className="v">Save to Microsoft instead</span>
+            <br />
+            <span className="small">
+              Karl saves into a dearkarl folder in your OneDrive app folder,
+              and nothing else there. Files already in Drive, GitHub or Dropbox
+              stay where they are.
+            </span>
+          </span>
+          <a className="btn ghost" data-attr="storage-microsoft-connect" href={microsoftStartUrl({ connect: true })}>
+            Connect Microsoft
           </a>
         </div>
       )}

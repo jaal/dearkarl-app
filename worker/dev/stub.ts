@@ -11,6 +11,7 @@
  *   /api/stub              outbox, Drive contents, send mail to Karl,
  *                          expire / restore one account's Google access
  *   /api/stub/state?email= the same for one account, as JSON (e2e tests)
+ * Dropbox pages and controls live in stubDropbox.ts.
  */
 import emailHandler from "../api/email";
 import { readElasticCredentials } from "../send-email";
@@ -21,6 +22,18 @@ import {
   setStubGitHubAppId,
   stubGitHubPage,
 } from "./stubGitHub";
+import {
+  dropboxDashboard,
+  dropboxStateFor,
+  fakeDropbox,
+  stubDropboxPage,
+} from "./stubDropbox";
+import {
+  fakeMicrosoft,
+  microsoftDashboard,
+  microsoftStateFor,
+  stubMicrosoftPage,
+} from "./stubMicrosoft";
 
 type DriveItem = {
   id: string;
@@ -205,6 +218,18 @@ function install() {
     if (url.hostname === "api.github.com" || url.hostname === "github.com") {
       return fakeGitHub(url, init);
     }
+    if (
+      url.hostname === "api.dropboxapi.com" ||
+      url.hostname === "content.dropboxapi.com"
+    ) {
+      return fakeDropbox(url, init);
+    }
+    if (
+      url.hostname === "login.microsoftonline.com" ||
+      url.hostname === "graph.microsoft.com"
+    ) {
+      return fakeMicrosoft(url, init);
+    }
     if (url.hostname === "api.elasticemail.com") {
       const body = JSON.parse(String(init?.body ?? "{}"));
       const html =
@@ -319,7 +344,9 @@ ${note ? `<p><b>${esc(note)}</b></p>` : ""}
 
 <h2>Outbox (Elastic) — ${state.outbox.length}</h2>${outbox || "<p>Empty.</p>"}
 <h2>Drive</h2>${drives || "<p>Empty.</p>"}
-<h2>GitHub</h2>${gitHubDashboard()}`,
+<h2>GitHub</h2>${gitHubDashboard()}
+<h2>Dropbox</h2>${dropboxDashboard()}
+<h2>Microsoft</h2>${microsoftDashboard()}`,
   );
 }
 
@@ -336,6 +363,8 @@ function stateFor(raw: string): Response {
       .map(({ to, subject, html }) => ({ to, subject, html })),
     drive: files,
     github: gitHubStateFor(email),
+    dropbox: dropboxStateFor(email),
+    microsoft: microsoftStateFor(email),
   });
 }
 
@@ -423,6 +452,14 @@ export async function handleStub(
   if (!onStubPath) return null;
   if (url.pathname.startsWith("/api/stub/github/")) {
     const res = await stubGitHubPage(request, url);
+    if (res) return res;
+  }
+  if (url.pathname.startsWith("/api/stub/dropbox/")) {
+    const res = await stubDropboxPage(request, url);
+    if (res) return res;
+  }
+  if (url.pathname.startsWith("/api/stub/microsoft/")) {
+    const res = await stubMicrosoftPage(request, url);
     if (res) return res;
   }
 

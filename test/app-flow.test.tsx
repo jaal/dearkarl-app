@@ -17,6 +17,10 @@ vi.mock("../src/server", () => ({
   getLoginUrl: vi.fn(),
   // GitHub off: the sign-up screen stays as it was (decisions/0016).
   getGitHubAvailable: vi.fn().mockResolvedValue(false),
+  // Dropbox off, same reason (phase 6).
+  getDropboxAvailable: vi.fn().mockResolvedValue(false),
+  // Microsoft off, same reason (phase 3).
+  getMicrosoftAvailable: vi.fn().mockResolvedValue(false),
   logout: vi.fn(),
   requestToken: vi.fn(),
   deleteAccount: vi.fn(),
@@ -175,6 +179,42 @@ describe("/app/reconnect", () => {
     fireEvent.click(button);
     const busy = await screen.findByRole("button", { name: "Opening Google…" });
     expect((busy as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("dropbox sign-up and connect", () => {
+  it("shows the Dropbox button when the deployment offers it, and starts the flow gated on terms", async () => {
+    mocked.getActiveSession.mockResolvedValue(null);
+    mocked.getDropboxAvailable.mockResolvedValue(true);
+    render(<MemoryRouter><App code={null} /></MemoryRouter>);
+
+    const button = (await screen.findByRole("button", { name: /Continue with Dropbox/ })) as HTMLButtonElement;
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(button);
+    // Not navigated yet: the terms box is the gate.
+    expect(screen.getByRole("status").textContent).toMatch(/I accept the Terms of use/);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /I accept the Terms of use/ }));
+    expect(button.getAttribute("aria-disabled")).toBe("false");
+    fireEvent.click(button);
+    await waitFor(() => expect(location.href).toBe("/api/dropbox/start?terms=1"));
+  });
+
+  it("a Dropbox 'new' outcome runs onboarding, and a 'connected' one goes to the account page", async () => {
+    // ?dropbox=new — a new account was just made, so a session exists; the app
+    // reads the outcome off the URL and starts onboarding.
+    mocked.getActiveSession.mockResolvedValue(session as never);
+    location.href = "http://localhost/app?dropbox=new";
+    render(<MemoryRouter><App code={null} /></MemoryRouter>);
+    await screen.findByText(/This is your address/);
+    expect(sessionStorage.getItem("dk_flow_stage")).toBe("address");
+
+    cleanup();
+    // ?dropbox=connected — a returning connect; straight to the account page.
+    location.href = "http://localhost/app?dropbox=connected";
+    mocked.getActiveSession.mockResolvedValue(session as never);
+    render(<MemoryRouter><App code={null} /></MemoryRouter>);
+    expect(await screen.findByText(/Leaving/)).toBeTruthy();
   });
 });
 

@@ -1,14 +1,18 @@
 import React, { useEffect, useState } from "react";
 import GitHubIcon from "./GitHubIcon";
+import DropboxIcon from "./DropboxIcon";
+import MicrosoftIcon from "./MicrosoftIcon";
 import style from "./App.module.css";
 import {
+  getDropboxAvailable,
   getGitHubAvailable,
+  getMicrosoftAvailable,
   getPasswordLoginAvailable,
   loginWithPassword,
   requestLoginCode,
   verifyLoginCode,
 } from "./server";
-import { gitHubStartUrl } from "../shared/api";
+import { dropboxStartUrl, gitHubStartUrl, microsoftStartUrl } from "../shared/api";
 import Base from "./marketing/Base";
 import usePageMeta from "./marketing/usePageMeta";
 import useSignedIn from "./marketing/useSignedIn";
@@ -44,6 +48,8 @@ export default function Login(): React.JSX.Element {
   const [error, setError] = useState("");
   const [resent, setResent] = useState(false);
   const [githubAvailable, setGithubAvailable] = useState(false);
+  const [dropboxAvailable, setDropboxAvailable] = useState(false);
+  const [microsoftAvailable, setMicrosoftAvailable] = useState(false);
   // The app reviewer's password login: offered only while the server has it
   // switched on (dearkarl-lab/docs/reviewer-login.md).
   const [passwordAvailable, setPasswordAvailable] = useState(false);
@@ -52,6 +58,8 @@ export default function Login(): React.JSX.Element {
 
   useEffect(() => {
     getGitHubAvailable().then(setGithubAvailable);
+    getDropboxAvailable().then(setDropboxAvailable);
+    getMicrosoftAvailable().then(setMicrosoftAvailable);
     getPasswordLoginAvailable().then(setPasswordAvailable);
   }, []);
 
@@ -207,6 +215,18 @@ export default function Login(): React.JSX.Element {
                   <a className="btn ghost" data-attr="login-github" href={gitHubStartUrl({})}>
                     <GitHubIcon />
                     Log in with GitHub
+                  </a>
+                )}
+                {dropboxAvailable && afterLogin() === "/app" && (
+                  <a className="btn ghost" data-attr="login-dropbox" href={dropboxStartUrl({})}>
+                    <DropboxIcon />
+                    Log in with Dropbox
+                  </a>
+                )}
+                {microsoftAvailable && afterLogin() === "/app" && (
+                  <a className="btn ghost" data-attr="login-microsoft" href={microsoftStartUrl({})}>
+                    <MicrosoftIcon />
+                    Log in with Microsoft
                   </a>
                 )}
               </div>

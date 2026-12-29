@@ -8,7 +8,7 @@ import { CopyButton } from "./CopyButton";
 import { changeAddressName } from "./server";
 import { KARL_ADDRESS_DOMAIN } from "./karlAddress";
 import { parseLocalPart } from "../shared/address";
-import { gitHubStartUrl } from "../shared/api";
+import { gitHubStartUrl, dropboxStartUrl, microsoftStartUrl } from "../shared/api";
 import { Storage } from "./Storage";
 
 /** Inline editor for the address, shown in place of the address row's value.
@@ -97,14 +97,20 @@ function Account(props: {
   /** False when Karl cannot save to their storage right now. */
   driveConnected?: boolean;
   /** Where mail is saved (decisions/0016). */
-  storage?: "gdrive" | "github";
+  storage?: "gdrive" | "github" | "dropbox" | "microsoft";
   githubRepo?: string | null;
   githubAvailable?: boolean;
+  dropboxAvailable?: boolean;
+  microsoftAvailable?: boolean;
   /** Storage changed on this page: reload the session. */
   onStorageChanged?: () => void;
   error?: string;
   /** One-off good news, e.g. after connecting GitHub. */
   notice?: string;
+  /** One-off good news, e.g. after connecting Dropbox. */
+  dropboxNotice?: string;
+  /** One-off good news, e.g. after connecting Microsoft. */
+  microsoftNotice?: string;
   busy?: boolean;
   onLogout: () => void;
   onDeleteAccount: () => void;
@@ -114,8 +120,10 @@ function Account(props: {
   const [editingAddress, setEditingAddress] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const github = props.storage === "github";
+  const dropbox = props.storage === "dropbox";
+  const microsoft = props.storage === "microsoft";
   const place = github ? "repo" : "folder";
-  const where = github ? "GitHub" : "Drive";
+  const where = github ? "GitHub" : microsoft ? "OneDrive" : dropbox ? "Dropbox" : "Drive";
 
   return (
     <div className="card">
@@ -142,6 +150,44 @@ function Account(props: {
             </div>
           )}
         </>
+      ) : props.driveConnected === false && dropbox ? (
+        <>
+          <p className="status bad">
+            <span className="led" aria-hidden="true" />
+            Not connected — Karl can't reach your Dropbox folder.
+          </p>
+          <div className="warn" role="alert" style={{ marginTop: 16 }}>
+            <p>
+              <b>Karl has no access to your Dropbox.</b> Mail you send now is
+              not saved. This happens when access is revoked in your Dropbox
+              account, or when it expires.
+            </p>
+            <div className="btn-row" style={{ marginTop: 12 }}>
+              <a className="btn" data-attr="account-dropbox-reconnect" href={dropboxStartUrl({ connect: true })}>
+                Connect Dropbox again
+              </a>
+            </div>
+          </div>
+        </>
+      ) : props.driveConnected === false && microsoft ? (
+        <>
+          <p className="status bad">
+            <span className="led" aria-hidden="true" />
+            Not connected — Karl can't reach your OneDrive folder.
+          </p>
+          <div className="warn" role="alert" style={{ marginTop: 16 }}>
+            <p>
+              <b>Karl has no access to your OneDrive.</b> Mail you send now is
+              not saved. This happens when access is revoked in your Microsoft
+              account, or when it expires.
+            </p>
+            <div className="btn-row" style={{ marginTop: 12 }}>
+              <a className="btn" data-attr="account-microsoft-reconnect" href={microsoftStartUrl({ connect: true })}>
+                Connect Microsoft again
+              </a>
+            </div>
+          </div>
+        </>
       ) : props.driveConnected === false ? (
         <>
           <p className="status bad">
@@ -167,7 +213,11 @@ function Account(props: {
           <span className="led" aria-hidden="true" />
           {github
             ? `Connected — mail is landing in ${props.githubRepo ?? "your repo"}.`
-            : "Connected — mail is landing in your Drive folder."}
+            : dropbox
+              ? "Connected — mail is landing in your Dropbox folder."
+              : microsoft
+                ? "Connected — mail is landing in your OneDrive folder."
+                : "Connected — mail is landing in your Drive folder."}
         </p>
       )}
 
@@ -189,6 +239,16 @@ function Account(props: {
       {props.notice && (
         <p className="notice" role="status" style={{ marginTop: 16 }}>
           {props.notice}
+        </p>
+      )}
+      {props.dropboxNotice && (
+        <p className="notice" role="status" style={{ marginTop: 16 }}>
+          {props.dropboxNotice}
+        </p>
+      )}
+      {props.microsoftNotice && (
+        <p className="notice" role="status" style={{ marginTop: 16 }}>
+          {props.microsoftNotice}
         </p>
       )}
       {props.error && (
@@ -228,6 +288,8 @@ function Account(props: {
           storage={props.storage ?? "gdrive"}
           githubRepo={props.githubRepo ?? null}
           githubAvailable={props.githubAvailable === true}
+          dropboxAvailable={props.dropboxAvailable === true}
+          microsoftAvailable={props.microsoftAvailable === true}
           onChanged={() => props.onStorageChanged?.()}
         />
         <div className="rowitem">
@@ -274,7 +336,7 @@ function Account(props: {
                   access to your {where}, and we delete what we hold about you.
                   {github
                     ? " The repo and every file in it stay yours."
-                    : " The dearkarl folder and every file in it stay in your Drive."}
+                    : " The dearkarl folder and every file in it stay in your Drive, Dropbox or OneDrive."}
                 </>
               ) : (
                 <>

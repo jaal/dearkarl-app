@@ -21,11 +21,19 @@ const REAUTH_MESSAGE = {
   github:
     "DearKarl can no longer read your GitHub repo. Connect GitHub again at " +
     `${APP_URL}, then retry.`,
+  dropbox:
+    "DearKarl can no longer read your Dropbox. Connect Dropbox again at " +
+    `${APP_URL}, then retry.`,
+  microsoft:
+    "DearKarl can no longer read your OneDrive. Connect Microsoft again at " +
+    `${APP_URL}, then retry.`,
 };
 
 const WHERE = {
   gdrive: { place: "DearKarl folder in Google Drive (the dearkarl folder)", label: "Drive" },
   github: { place: "DearKarl GitHub repo (its inbox folder)", label: "GitHub" },
+  dropbox: { place: "DearKarl folder in your Dropbox app folder", label: "Dropbox" },
+  microsoft: { place: "DearKarl folder in your OneDrive app folder", label: "OneDrive" },
 };
 
 type Deps = {
@@ -37,7 +45,7 @@ type Deps = {
   analytics?: Analytics;
 };
 
-function storeErrorResult(e: unknown, provider: "gdrive" | "github") {
+function storeErrorResult(e: unknown, provider: "gdrive" | "github" | "dropbox" | "microsoft") {
   const isAuth = isStoreAuthError(e) || e instanceof ReauthNeededError;
   const text = isAuth
     ? REAUTH_MESSAGE[provider]

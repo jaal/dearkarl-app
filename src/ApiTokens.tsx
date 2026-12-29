@@ -33,7 +33,7 @@ function stillActive(token: string, tokens: ApiTokenSummary[]): boolean {
  * connector URL for Claude's apps, and the Personal Access Tokens behind the
  * line. One section, because the line is just a token wrapped in a command.
  */
-export function ApiTokens(props: { storage?: "gdrive" | "github" } = {}): React.JSX.Element {
+export function ApiTokens(props: { storage?: "gdrive" | "github" | "dropbox" | "microsoft" } = {}): React.JSX.Element {
   const [tokens, setTokens] = useState<ApiTokenSummary[]>([]);
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState<number | null>(null);
@@ -86,6 +86,16 @@ export function ApiTokens(props: { storage?: "gdrive" | "github" } = {}): React.
           <>
             Your AI reads the files in the <code>inbox</code> folder of your
             GitHub repo through MCP — read-only, nothing else in the repo.
+          </>
+        ) : props.storage === "dropbox" ? (
+          <>
+            Your AI reads the files in the <code>dearkarl</code> folder of your
+            Dropbox through MCP — read-only, nothing else in your Dropbox.
+          </>
+        ) : props.storage === "microsoft" ? (
+          <>
+            Your AI reads the files in the <code>dearkarl</code> folder of your
+            OneDrive through MCP — read-only, nothing else in your OneDrive.
           </>
         ) : (
           <>
